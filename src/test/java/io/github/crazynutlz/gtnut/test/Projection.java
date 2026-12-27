@@ -104,6 +104,7 @@ public final class Projection {
             boolean reorder = args[3].equals("sorted");
             System.out.println("layout " + args[3]);
             new MachineProjection(jar, dest, overlay, reorder).make();
+            RecipeProjection.make(jar, dest, overlay, reorder);
             make(jar, dest, overlay, CABLE, "transferElectricity", reorder);
             make(jar, dest, overlay, MACHINE, "func_94128_d", reorder);
         }

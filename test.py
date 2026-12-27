@@ -42,13 +42,19 @@ def prepare(args, tmp, jar, overlay, layout, mode="both"):
     cp = [tmp, jar, deps["gt"], deps["uni"], *files, library("launchwrapper-1.12"),
           library("jopt-simple-4.5"), library("guava-17.0"), library("gson-2.14.0"),
           library("commons-io-2.18.0"), deps["mc"]]
-    compile_java(tmp, [*(TEST / "stubs").rglob("*.java"), JAVA / "Projection.java", JAVA / "MachineProjection.java", JAVA / "Weave.java"],
+    compile_java(tmp, [*(TEST / "stubs").rglob("*.java"), *(TEST / "recipes").rglob("*.java"),
+                       JAVA / "RecipeProjection.java", JAVA / "Projection.java", JAVA / "MachineProjection.java", JAVA / "Weave.java"],
                  cp, release=17)
     run(tmp, cp, "Projection", deps["gt"], tmp, overlay, layout)
     spec = json.loads((ROOT / "src/main/resources/mixins.gtnut.json").read_text("utf8"))
     spec["mixins"] = [name for key, name in (("power", "CableMixin"), ("power", "DemandMixin"),
                                 ("slots", "MachineSlotsMixin"))
                       if mode in (key, "both")]
+    if mode in ("recipes", "full"):
+        spec["mixins"] = (["CableMixin", "DemandMixin", "MachineSlotsMixin"] if mode == "full" else []) + [
+            "RecipeBackendMixin", "RecipeQueryMixin"]
+    if mode in ("order", "full"):
+        spec["mixins"] += ["IngredientMixin", "LookupBranchMixin", "LookupFrameMixin", "LookupIteratorMixin"]
     (tmp / "mixins.gtnut.test.json").write_text(json.dumps(spec), "utf8")
     # Stand in for the two early FML integrations absent from this no-world fixture.
     # Only the actual GTNut mixins run in this JVM. Full FML discovery is a separate test.
@@ -63,7 +69,7 @@ if __name__ == "__main__":
     p = parser()
     p.add_argument("--layer", choices=["base", "17", "both"], default="both")
     p.add_argument("--layout", choices=["plain", "sorted", "both"], default="both")
-    p.add_argument("--mode", choices=["power", "slots", "both", "off"], default="both")
+    p.add_argument("--mode", choices=["power", "slots", "both", "off", "recipes", "order", "full"], default="both")
     p.add_argument("--bench", type=int, default=0)
     args = p.parse_args()
     jar = build(args)
@@ -73,10 +79,19 @@ if __name__ == "__main__":
             with tempfile.TemporaryDirectory(dir=OUT) as folder:
                 tmp = Path(folder)
                 cp = prepare(args, tmp, jar, overlay, layout, args.mode)
+                if args.mode in ("order", "full"):
+                    compile_java(tmp, [JAVA / "OrderChecks.java"], cp, release=17)
+                    run(tmp, cp, "OrderChecks", args.bench)
+                if args.mode == "order":
+                    continue
+                compile_java(tmp, [JAVA / "FurnaceBackend.java", JAVA / "RecipeChecks.java"], cp, release=17)
+                run(tmp, cp, "RecipeChecks", str(args.mode in ("recipes", "full")).lower(), args.bench)
+                if args.mode == "recipes":
+                    continue
                 compile_java(tmp, [JAVA / (name + ".java") for name in
                                    ["Grid", "LiveWires", "Differential", "MachineChecks", "Trial", "../CompatibilityTest"]], cp, release=17)
                 run(tmp, cp, "CompatibilityTest", dependencies(args)["gt"])
                 run(tmp, cp, "Differential")
-                run(tmp, cp, "MachineChecks", str(args.mode in ("power", "both")).lower())
+                run(tmp, cp, "MachineChecks", str(args.mode in ("power", "both", "full")).lower())
                 for i in range(args.bench):
                     run(tmp, cp, "Trial", i, options=("-Xms256m",))

@@ -32,14 +32,21 @@ public final class Weave {
         phase.setAccessible(true);
         phase.invoke(null, MixinEnvironment.Phase.DEFAULT);
         IMixinTransformer tx = (IMixinTransformer) env.getActiveTransformer();
-        for (String name : new String[] { Projection.CABLE, Projection.MACHINE, MachineProjection.BLOCK.replace('/', '.') }) {
+        for (String name : new String[] { Projection.CABLE, Projection.MACHINE, MachineProjection.BLOCK.replace('/', '.'),
+                RecipeProjection.BACKEND.replace('/', '.'), RecipeProjection.QUERY.replace('/', '.'),
+                "gregtech.api.recipe.lookup.GTRecipeLookupBranch",
+                "gregtech.api.recipe.lookup.GTRecipeLookup$SearchFrame",
+                "gregtech.api.recipe.lookup.GTRecipeLookup$RecipeIterator" }) {
             Path file = fixtures.resolve(name.replace('.', '/') + ".class");
             byte[] before = Files.readAllBytes(file);
             byte[] after = tx.transformClassBytes(name, name, before);
             String mode = System.getProperty("trial.mode", "both");
-            boolean expected = mode.equals("both") ||
+            boolean recipe = name.startsWith("gregtech.api.recipe.");
+            boolean expected = mode.equals("full") || (recipe ? (name.endsWith("FindRecipeQuery") ?
+                    mode.equals("recipes") : name.contains(".lookup.") ? mode.equals("order")
+                    : mode.equals("recipes") || mode.equals("order")) : mode.equals("both") ||
                     (name.equals(Projection.MACHINE) ? mode.equals("slots")
-                            : mode.equals("power"));
+                            : mode.equals("power")));
             if (expected == (after == null || Arrays.equals(before, after)))
                 throw new AssertionError("unexpected transformation in mode " + mode + ": " + name);
             if (expected) Files.write(file, after);

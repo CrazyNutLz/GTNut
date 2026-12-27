@@ -79,6 +79,16 @@ public final class Compatibility {
             if (enabled(settings, "demand")) result.add("DemandMixin");
         }
         if (enabled(settings, "slots")) result.add("MachineSlotsMixin");
+        if ("true".equals(settings.getProperty("gtnut.experimental.recipes"))) {
+            result.add("RecipeBackendMixin");
+            result.add("RecipeQueryMixin");
+        }
+        if ("true".equals(settings.getProperty("gtnut.experimental.order"))) {
+            result.add("IngredientMixin");
+            result.add("LookupBranchMixin");
+            result.add("LookupFrameMixin");
+            result.add("LookupIteratorMixin");
+        }
         return result;
     }
 }
