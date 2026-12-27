@@ -6,17 +6,19 @@ from check_grids import require
 
 SETUP = re.compile(r"GTNutFactory id=(\d+) recipe=(\d+)\.(\d+)x4-(\d+)\.(\d+)x3 slots=(\d+)/(\d+) backend=(\S+)")
 STAGE = re.compile(r"GTNutIV d=(\d+) round=(\d+) ticks=(\d+) eut=(\d+) snapshot=([0-9/;]+)")
+STEADY = re.compile(STAGE.pattern.replace('GTNutIV', 'GTNutSteady'))
 
 
-def batches(log, cold):
+def batches(log, cold, endurance=False):
     samples = {}
-    rows = STAGE.findall(log)
-    require(len(rows) == 48, "missing IV batches")
+    rows = (STEADY if endurance else STAGE).findall(log)
+    last = 16 if endurance else 3
+    require(len(rows) == last * 16, "missing IV batches")
     billing = set()
     for d, r, duration, rate, payload in rows:
         d, r, duration, rate = map(int, (d, r, duration, rate))
         group = tuple(tuple(map(int, parts.split("/"))) for parts in payload.rstrip(";").split(";"))
-        require(0 <= d < 16 and 1 <= r <= 3 and len(group) == 128 and (d, r) not in samples, "bad IV segment")
+        require(0 <= d < 16 and 1 <= r <= last and len(group) == 128 and (d, r) not in samples, "bad IV segment")
         billing.add((duration, rate))
         for fed, removed, queued, held, limit, at, eut, paid, left in group:
             require(0 <= left <= 524288 and (removed + held) % 3 == 0 and 0 <= held <= 64, "IV item/energy range")
@@ -28,7 +30,7 @@ def batches(log, cold):
                 require(duration > 0 and rate > 0 and (not limit or limit == duration and rate == eut and at < limit),
                         "IV timing")
                 require((duration * done + at) * rate == paid - left, "IV consumption")
-            if cold or r == 3:
+            if cold or r == last:
                 require(queued == limit == at == 0 and held > 0, "IV not settled")
         samples[d, r] = group
     require(len(billing) == 1, "different IV processing rates")
@@ -48,7 +50,7 @@ def wide(log, reference):
     return widths
 
 
-def check(folder: Path, log: str, reference: str, hooks):
+def check(folder: Path, log: str, reference: str, hooks, endurance=False):
     from region_check import chunks
     require(folder.name.startswith("nut-pack-hP") and folder.resolve() == folder
             and (folder / ".isolated").read_text() == "256"
@@ -67,13 +69,26 @@ def check(folder: Path, log: str, reference: str, hooks):
     original, orig_cost = batches(reference, False)
     if not cold:
         require(sample == original and cost == orig_cost, "IV per-machine timing, work, inputs or energy changed")
+    if endurance:
+        require(not cold and cost == (6, 512), "unexpected endurance recipe")
+        steady, extra_cost = batches(log, False, True)
+        other, ref_cost = batches(reference, False, True)
+        require(extra_cost == ref_cost == cost and steady == other, "IV sustained production mismatch")
+        for d in range(16):
+            previous = original[d, 3]
+            for r in range(1, 17):
+                for before, after in zip(previous, steady[d, r]):
+                    require(after[0] > before[0] and after[1] > before[1] and after[7] > before[7],
+                            "no IV refill, extraction or charge")
+                previous = steady[d, r]
+        original = other
     made = spent = supplied = 0
     for d in range(16):
         path = folder / "World" / ("PERSONAL_DIM_" + str(1268 + d)) / "region" / "r.0.0.mca"
         require(path.is_file() and path.resolve() == path, "invalid IV region")
         chunk, = (c for x, z, c in chunks(path) if x == z == 0)
         tiles = {(t[b"x"], t[b"z"]): t for t in chunk[b"TileEntities"] if t[b"y"] == 182}
-        for k, expected in enumerate(original[d, 3]):
+        for k, expected in enumerate(original[d, 16 if endurance else 3]):
             fed, removed, queued, held, limit, at, eut, paid, left = expected
             if cold:
                 for r in (1, 2, 3):

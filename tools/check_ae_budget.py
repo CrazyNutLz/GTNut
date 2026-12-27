@@ -10,7 +10,7 @@ IDLE = Decimal("87.34375")
 SUPPLY = 810
 
 
-def check(log: str, observe=False):
+def check(log: str, observe=False, endurance=False):
     def quantity(lane, tick, start):
         return min(131072 - lane, (tick - start) * 256)
 
@@ -32,7 +32,8 @@ def check(log: str, observe=False):
         require(GRIDS * balance(0, tick) - 10 * sum(items) == Decimal(power), "AE charge at " + str(tick))
 
     cells = re.findall(r"NutProbe aeStored index=(\d+) clock=(\d+) energy=([0-9,.E+]+)", log)
-    expected = {(world, tick) for world in range(16) for tick in range(1200, 6001, 400)}
+    end = 26400 if endurance else 6000
+    expected = {(world, tick) for world in range(16) for tick in range(1200, end + 1, 400)}
     for world, clock, charges in cells:
         world, tick = int(world), int(clock) - 3289
         require((world, tick) in expected, "unexpected AE checkpoint")

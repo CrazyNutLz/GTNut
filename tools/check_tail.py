@@ -3,7 +3,7 @@ import re
 from check_world import require
 
 
-def tail(folder, log, cold):
+def tail(folder, log, cold, endurance=False):
     import level_check
     from region_check import chunks
     require((folder / ".isolated").read_text() == "256" and folder.name.startswith("nut-pack-h")
@@ -15,7 +15,8 @@ def tail(folder, log, cold):
                r"eu=(\d+) step=(\d+) max=(\d+) pending=(\d+) made=(\d+)")
     raw = re.findall(pattern, log)
     data = {(int(t), int(n)): tuple(map(int, state)) for t, n, *state in raw}
-    times = (100, 300, 1500, -1) if cold else (6000, -1)
+    hot_tick = 26400 if endurance else 6000
+    times = (100, 300, 1500, -1) if cold else (hot_tick, -1)
     require(len(data) == len(raw) and set(data) == {(t, i) for t in times for i in range(1140, 1148)},
             "missing or duplicate live furnace readings")
     checked = {}
@@ -31,7 +32,7 @@ def tail(folder, log, cold):
             require(end[1:] == (7210, 3072, 2068, 0, 0, 0, 1), "incomplete hot recipe after restart")
             require(data[300, n][1:] == end[1:] == data[1500, n][1:], "continued output or consumption")
         else:
-            t0, _, _, _, initial, cap, _, _ = data[6000, n]
+            t0, _, _, _, initial, cap, _, _ = data[hot_tick, n]
             require(cap == maximum == 128 and 0 < initial <= step < 128 and step - initial == clock - t0,
                     "tick drift before shutdown")
             require(made == pending == 0, "premature output")
