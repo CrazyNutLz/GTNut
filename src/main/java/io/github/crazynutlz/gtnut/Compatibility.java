@@ -7,6 +7,8 @@ import java.net.JarURLConnection;
 import java.net.URI;
 import java.net.URL;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Collections;
@@ -39,6 +41,27 @@ public final class Compatibility {
         if (resource == null || !"jar".equals(resource.getProtocol())) return null;
         URI source = ((JarURLConnection) resource.openConnection()).getJarFileURL().toURI();
         return "file".equals(source.getScheme()) && source.getAuthority() == null ? new File(source) : null;
+    }
+
+    // The reviewed core launcher need not accept additional JVM options.
+    // Disable-only markers have no contents, and we never create files.
+    static Properties switches(File configDir, Properties jvm) {
+        Properties effective = new Properties(jvm);
+        if (configDir == null || !Files.isDirectory(configDir.toPath(), LinkOption.NOFOLLOW_LINKS)) {
+            effective.setProperty("gtnut.enabled", "false");
+            return effective;
+        }
+        Path config = configDir.toPath();
+        disableIfPresent(config, effective, "enabled", "gtnut-disable.flag");
+        disableIfPresent(config, effective, "power", "gtnut-disable-power.flag");
+        disableIfPresent(config, effective, "slots", "gtnut-disable-slots.flag");
+        return effective;
+    }
+
+    private static void disableIfPresent(Path directory, Properties settings, String key, String file) {
+        if (!Files.notExists(directory.resolve(file), LinkOption.NOFOLLOW_LINKS)) {
+            settings.setProperty("gtnut." + key, "false");
+        }
     }
 
     static boolean enabled(Properties settings, String key) {

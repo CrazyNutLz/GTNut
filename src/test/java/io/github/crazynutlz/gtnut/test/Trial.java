@@ -106,8 +106,8 @@ public final class Trial {
                 new Trial(false, 4, 3), new Trial(false, 2, 8)}) {
             for (int i = 0; i < 12; i++) sink = t.loop((i & 1) == 0);
         }
-        for (int[] spec : new int[][]{{1,1}, {1,0}, {1,8}, {2,1}, {2,8}, {4,3}, {16,1}, {16,8},
-                {32,0}, {64,3}, {65,4}}) new Trial(false, spec[0], spec[1]).test(first);
+        for (int[] spec : new int[][]{{1,1}, {1,0}, {1,8}, {2,1}, {2,8}, {3,1}, {3,8}, {4,0}, {4,3}, {4,8},
+                {8,1}, {8,8}, {16,0}, {16,1}, {16,8}, {32,0}, {32,8}, {64,3}, {65,4}, {128,0}, {128,8}}) new Trial(false, spec[0], spec[1]).test(first);
         for (int size : new int[]{1, 2}) for (int active : new int[]{1, 8})
             new Trial(false, size, active, true).test(first);
         for (Trial t : new Trial[]{new Trial(true, 9, 0, true), new Trial(true, 0, 0), new Trial(true, 4, 0)}) {

@@ -6,6 +6,8 @@ import gregtech.api.graphs.PowerNode;
 import gregtech.api.graphs.PowerNodes;
 import gregtech.api.graphs.consumers.ConsumerNode;
 
+import java.util.ArrayList;
+
 /** Do not retain the network or a consumer across calls. */
 public final class EnergyTargets extends PowerNodes {
     public static final int LIMIT = 2;
@@ -14,9 +16,9 @@ public final class EnergyTargets extends PowerNodes {
 
     // The caller checked first voltage and a regular list of at most two consumers. Still
     // finish the iterator before dispatch, including its structural checks.
-    public static long send(PowerNode node, long voltage, long amps) {
+    public static long send(PowerNode node, ArrayList<ConsumerNode> sinks, long voltage, long amps) {
         ConsumerNode first = null, second = null;
-        for (ConsumerNode sink : node.mConsumers) {
+        for (ConsumerNode sink : sinks) {
             if (sink.needsEnergy()) {
                 if (first == null) first = sink;
                 else second = sink;

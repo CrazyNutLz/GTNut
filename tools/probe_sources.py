@@ -29,11 +29,21 @@ def stage(source, dest):
             marker = "    private void step() throws Exception {"
             if s.count(marker) != 1:
                 raise ValueError("unknown probe")
-            s = s.replace(marker, "    private GridTrial extra;\n\n" + marker + """
+            s = s.replace(marker, "    private GridTrial extra;\n    private LiveTail[] tails;\n\n" + marker + """
         if (tick == 10) GridTrial.checkWeaving();
         if (tick == 714) extra = new GridTrial(regular, world(20), pass == 1);
-        if (extra != null) extra.step(tick);""")
+        if (extra != null) extra.step(tick);
+        if (tick == (pass == 1 ? 5620 : 100)) {
+            tails = new LiveTail[8];
+            for (int k = 0; k < tails.length; k++) tails[k] = new LiveTail(regular, world(40 + k), pass == 1);
+        }
+        if (tails != null) for (LiveTail tail : tails) tail.step(tick);""")
+            stop = '            need(Bukkit.isPrimaryThread() && Bukkit.getOnlinePlayers().isEmpty(), "shutdown guard");'
+            if s.count(stop) != 1:
+                raise ValueError("unknown shutdown hook")
+            s = s.replace(stop, stop + '\n            for (LiveTail tail : tails) tail.audit(-1);')
         out = dest / f.name
         out.write_text(s, "utf-8", newline="\n")
         files.append(out)
-    return [*files, ROOT / "src/test/lab/nut/test/GridTrial.java"]
+    extra = ROOT / "src/test/lab/nut/test"
+    return [*files, extra / "GridTrial.java", extra / "LiveTail.java"]

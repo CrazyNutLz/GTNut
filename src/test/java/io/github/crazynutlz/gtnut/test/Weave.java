@@ -36,9 +36,12 @@ public final class Weave {
             Path file = fixtures.resolve(name.replace('.', '/') + ".class");
             byte[] before = Files.readAllBytes(file);
             byte[] after = tx.transformClassBytes(name, name, before);
-            if (after == null || Arrays.equals(before, after)) throw new AssertionError("not woven: " + name);
-            Files.write(file, after);
-            System.out.println("woven " + name + " " + before.length + " -> " + after.length);
+            String mode = System.getProperty("trial.mode", "both");
+            boolean expected = mode.equals("both") || mode.equals(name.equals(Projection.CABLE) ? "power" : "slots");
+            if (expected == (after == null || Arrays.equals(before, after)))
+                throw new AssertionError("unexpected transformation in mode " + mode + ": " + name);
+            if (expected) Files.write(file, after);
+            System.out.println((expected ? "woven " : "unchanged ") + name + " mode=" + mode);
         }
     }
 }

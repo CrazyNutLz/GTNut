@@ -13,7 +13,9 @@ public final class SlotBuffer extends TIntArrayList {
     }
 
     @Override public boolean add(int value) {
-        if (value < 64) {
+        // A caller inserting out of order, a duplicate or a negative value also
+        // switches permanently to the original list rather than losing data.
+        if (_data == EMPTY && (value & ~63) == 0 && (slots >>> value) == 0) {
             slots |= 1L << value;
         } else {
             if (_data == EMPTY) {

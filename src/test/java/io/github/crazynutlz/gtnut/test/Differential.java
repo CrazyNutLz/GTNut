@@ -185,6 +185,7 @@ public final class Differential {
         unusual();
         inventory();
         chainChecks();
+        LiveWires.test();
         FutureTask<Void> other = new FutureTask<>(() -> { selection(1337); unusual(); return null; });
         new Thread(other, "separate-fixtures").start();
         selection(0x751aL);

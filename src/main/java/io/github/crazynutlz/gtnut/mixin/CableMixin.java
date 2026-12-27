@@ -1,6 +1,7 @@
 package io.github.crazynutlz.gtnut.mixin;
 
 import gregtech.api.graphs.PowerNode;
+import gregtech.api.graphs.consumers.ConsumerNode;
 import com.llamalad7.mixinextras.sugar.Local;
 import io.github.crazynutlz.gtnut.EnergyTargets;
 import net.minecraftforge.common.util.ForgeDirection;
@@ -22,9 +23,10 @@ public abstract class CableMixin {
     private void gtnut$select(ForgeDirection side, long voltage, long amps, HashSet<?> visited,
                              CallbackInfoReturnable<Long> result, @Local PowerNode node) {
         // Preserve GT's initial voltage pulse, custom containers and unbounded networks verbatim.
-        if (node.mHadVoltage && node.mConsumers != null && node.mConsumers.getClass() == ArrayList.class
-                && node.mConsumers.size() <= EnergyTargets.LIMIT) {
-            result.setReturnValue(EnergyTargets.send(node, voltage, amps));
+        if (!node.mHadVoltage) return;
+        ArrayList<ConsumerNode> sinks = node.mConsumers;
+        if (sinks != null && sinks.getClass() == ArrayList.class && sinks.size() <= EnergyTargets.LIMIT) {
+            result.setReturnValue(EnergyTargets.send(node, sinks, voltage, amps));
         }
     }
 }

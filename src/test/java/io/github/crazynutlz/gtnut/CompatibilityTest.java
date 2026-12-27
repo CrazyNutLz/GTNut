@@ -2,6 +2,8 @@ package io.github.crazynutlz.gtnut;
 
 import com.gtnewhorizon.gtnhmixins.ILateMixinLoader;
 import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Properties;
@@ -30,6 +32,38 @@ public final class CompatibilityTest {
         assert Compatibility.select(true, gt, uni, p).isEmpty();
         p.setProperty("gtnut.slots", "true");
         assert Compatibility.select(true, gt, uni, p).equals(Collections.singletonList("MachineSlotsMixin"));
-        System.out.println("PASS target, loader and side guard, unknown versions and switches");
+        Path dir = Files.createTempDirectory(Path.of("."), "flags");
+        p.clear();
+        assert Compatibility.select(true, gt, uni, Compatibility.switches(null, p)).isEmpty();
+        assert Compatibility.select(true, gt, uni, Compatibility.switches(dir.resolve("missing").toFile(), p)).isEmpty();
+        for (int mask = 0; mask < 8; mask++) {
+            Path[] flags = {dir.resolve("gtnut-disable.flag"), dir.resolve("gtnut-disable-power.flag"),
+                    dir.resolve("gtnut-disable-slots.flag")};
+            for (int i = 0; i < flags.length; i++) {
+                if ((mask & (1 << i)) != 0) Files.createFile(flags[i]);
+            }
+            for (int disabled = 0; disabled < 8; disabled++) {
+                Properties input = new Properties(), expected = new Properties();
+                String[] keys = {"gtnut.enabled", "gtnut.power", "gtnut.slots"};
+                for (int i = 0; i < keys.length; ++i) {
+                    input.setProperty(keys[i], Boolean.toString((disabled & (1 << i)) == 0));
+                    expected.setProperty(keys[i], Boolean.toString(((mask | disabled) & (1 << i)) == 0));
+                }
+                Object original = input.clone();
+                assert Compatibility.select(true, gt, uni, Compatibility.switches(dir.toFile(), input))
+                        .equals(Compatibility.select(true, gt, uni, expected));
+                assert input.equals(original);
+            }
+            for (Path flag : flags) Files.deleteIfExists(flag);
+        }
+        Files.delete(dir);
+        for (int[] sequence : new int[][]{{0, 0}, {9, 4, 0}, {-1, 0, 3}, {4, 64, 6, 128, -1},
+                {0, 1, 2, 4, 26, 63, 64, 65}, {Integer.MIN_VALUE, Integer.MAX_VALUE}}) {
+            SlotBuffer buffer = new SlotBuffer();
+            for (int value : sequence) buffer.add(value);
+            assert Arrays.equals(sequence, buffer.toArray());
+            assert buffer.toArray() != buffer.toArray();
+        }
+        System.out.println("PASS exact identities, version and side guards, 64 marker/property combinations, slot spill");
     }
 }

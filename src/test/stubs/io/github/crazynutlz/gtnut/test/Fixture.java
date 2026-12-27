@@ -4,7 +4,8 @@ import gregtech.api.metatileentity.BaseMetaPipeEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import net.minecraftforge.common.util.ForgeDirection;
 
-public class Fixture {
+public class Fixture extends gregtech.api.metatileentity.MetaPipeEntity {
+    public long mAmperage = 1, mVoltage = 32, mCableLossPerMeter = 1;
     public BaseMetaPipeEntity base = new BaseMetaPipeEntity();
     public boolean connected = true;
     public int inventory;

@@ -5,7 +5,12 @@ import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.common.covers.Cover;
 import net.minecraftforge.common.util.ForgeDirection;
 
-public class BaseMetaPipeEntity implements IGregTechTileEntity {
+public class BaseMetaPipeEntity extends net.minecraft.tileentity.TileEntity implements IGregTechTileEntity {
+    public int fires;
+    public gregtech.api.graphs.paths.NodePath path;
+    public void setToFire() { fires++; }
+    public void reloadLocks() {}
+    public void setNodePath(gregtech.api.graphs.paths.NodePath p) { path = p; }
     public Node node;
     public boolean server = true, dead;
     public final Cover cover = new Cover();

@@ -4,7 +4,7 @@ import gregtech.api.graphs.Lock;
 import gregtech.api.graphs.Node;
 import gregtech.api.graphs.PowerNode;
 import gregtech.api.graphs.consumers.ConsumerNode;
-import gregtech.api.graphs.paths.PowerNodePath;
+import gregtech.api.metatileentity.MetaPipeEntity;
 import gregtech.api.metatileentity.implementations.MTECable;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraftforge.common.util.ForgeDirection;
@@ -18,13 +18,27 @@ final class Grid {
     final MTECable cable = new MTECable();
     final ArrayList<ConsumerNode> all;
     final ArrayList<Sink> sinks = new ArrayList<>();
-    final ArrayList<PowerNodePath> paths = new ArrayList<>();
+    final ArrayList<PathEvents> paths = new ArrayList<>();
     final ArrayList<Lock> locks = new ArrayList<>();
     final java.util.IdentityHashMap<Node, Lock> leafLocks = new java.util.IdentityHashMap<>();
     final PowerNode root;
     long sequence;
     int number;
     boolean observe = true;
+
+    static final class PathEvents extends gregtech.api.graphs.paths.PowerNodePath {
+        long loss, volts, amps, events;
+        PathEvents() { super(new MetaPipeEntity[0]); }
+        @Override public long getLoss() { return loss; }
+        @Override public void applyVoltage(long voltage, boolean consumer) {
+            volts = voltage;
+            events = events * 37 + voltage * 2 + (consumer ? 1 : 0);
+        }
+        @Override public void addAmps(long amount) {
+            amps += amount;
+            events = events * 41 + amount;
+        }
+    }
 
     final class Sink extends ConsumerNode {
         boolean need = true;
@@ -72,8 +86,8 @@ final class Grid {
         cable.base.node = root;
     }
 
-    private PowerNodePath path(int loss) {
-        PowerNodePath path = new PowerNodePath();
+    private PathEvents path(int loss) {
+        PathEvents path = new PathEvents();
         path.loss = loss;
         paths.add(path);
         return path;
@@ -136,7 +150,7 @@ final class Grid {
             eq(a.offered, b.offered);
         }
         for (int i = 0; i < paths.size(); ++i) {
-            PowerNodePath a = paths.get(i), b = other.paths.get(i);
+            PathEvents a = paths.get(i), b = other.paths.get(i);
             eq(a.volts, b.volts);
             eq(a.amps, b.amps);
             eq(a.events, b.events);

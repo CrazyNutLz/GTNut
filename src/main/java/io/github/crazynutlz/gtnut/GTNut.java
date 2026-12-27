@@ -10,6 +10,7 @@ import cpw.mods.fml.relauncher.Side;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
+import java.util.Properties;
 
 /** Late discovery only. No block, item, network, save or world registration. */
 @LateMixin
@@ -20,13 +21,14 @@ public final class GTNut implements ILateMixinLoader {
 
     @Override public List<String> getMixins(Set<String> mods) {
         try {
-            if (FMLLaunchHandler.side() != Side.SERVER || !mods.contains("gregtech")
-                    || !Compatibility.enabled(System.getProperties(), "enabled")) return off("side, target or switch");
+            if (FMLLaunchHandler.side() != Side.SERVER || !mods.contains("gregtech")) return off("side or target");
+            Properties settings = Compatibility.switches(Loader.instance().getConfigDir(), System.getProperties());
+            if (!Compatibility.enabled(settings, "enabled")) return off("master disabled or config unavailable");
             ModContainer mod = Loader.instance().getIndexedModList().get("gregtech");
             if (mod == null) return off("target unavailable");
             String gt = Compatibility.digest(mod.getSource());
             String uni = Compatibility.digest(Compatibility.archiveOf(ILateMixinLoader.class));
-            List<String> mixins = Compatibility.select(true, gt, uni, System.getProperties());
+            List<String> mixins = Compatibility.select(true, gt, uni, settings);
             System.out.println("[GTNut] " + GTNutMod.VERSION + " GT=" + mod.getVersion()
                     + " knownGT=" + Compatibility.GT.equals(gt) + " knownLoader=" + Compatibility.UNI.equals(uni)
                     + " selected=" + mixins);

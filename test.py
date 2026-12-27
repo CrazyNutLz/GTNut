@@ -18,7 +18,7 @@ def run(cwd, cp, cls, *params, options=()):
                     *map(str, params)], cwd=cwd, check=True)
 
 
-def prepare(args, tmp, jar, overlay, layout):
+def prepare(args, tmp, jar, overlay, layout, mode="both"):
     deps = dependencies(args)
     libs = args.kit.resolve() / "libraries"
 
@@ -34,14 +34,15 @@ def prepare(args, tmp, jar, overlay, layout):
                  cp, release=17)
     run(tmp, cp, "Projection", deps["gt"], tmp, overlay, layout)
     spec = json.loads((ROOT / "src/main/resources/mixins.gtnut.json").read_text("utf8"))
-    spec["mixins"] = ["CableMixin", "MachineSlotsMixin"]
+    spec["mixins"] = [name for key, name in (("power", "CableMixin"), ("slots", "MachineSlotsMixin"))
+                      if mode in (key, "both")]
     (tmp / "mixins.gtnut.test.json").write_text(json.dumps(spec), "utf8")
     # Stand in for the two early FML integrations absent from this no-world fixture.
     # Only the actual GTNut mixins run in this JVM. Full FML discovery is a separate test.
     for i, resource in enumerate(("mixins.gtnhmixins.json", "mixingasm.mixin.json")):
         (tmp / resource).write_text(json.dumps({"package": "fixture.early" + str(i),
                                                 "minVersion": "0.8", "mixins": []}), "utf8")
-    run(tmp, cp, "Weave", tmp, jar, deps["gt"], deps["mc"])
+    run(tmp, cp, "Weave", tmp, jar, deps["gt"], deps["mc"], options=("-Dtrial.mode=" + mode,))
     return cp
 
 
@@ -49,6 +50,7 @@ if __name__ == "__main__":
     p = parser()
     p.add_argument("--layer", choices=["base", "17", "both"], default="both")
     p.add_argument("--layout", choices=["plain", "sorted", "both"], default="both")
+    p.add_argument("--mode", choices=["power", "slots", "both", "off"], default="both")
     p.add_argument("--bench", type=int, default=0)
     args = p.parse_args()
     jar = build(args)
@@ -56,9 +58,9 @@ if __name__ == "__main__":
         for layout in (["plain", "sorted"] if args.layout == "both" else [args.layout]):
             with tempfile.TemporaryDirectory(dir=OUT) as folder:
                 tmp = Path(folder)
-                cp = prepare(args, tmp, jar, overlay, layout)
+                cp = prepare(args, tmp, jar, overlay, layout, args.mode)
                 compile_java(tmp, [JAVA / (name + ".java") for name in
-                                   ["Grid", "Differential", "Trial", "../CompatibilityTest"]], cp, release=17)
+                                   ["Grid", "LiveWires", "Differential", "Trial", "../CompatibilityTest"]], cp, release=17)
                 run(tmp, cp, "CompatibilityTest", dependencies(args)["gt"])
                 run(tmp, cp, "Differential")
                 for i in range(args.bench):
