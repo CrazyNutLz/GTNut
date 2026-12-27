@@ -6,3 +6,15 @@
 
 - [研发记录](docs/研发记录.md)
 - [测试计划](docs/测试计划.md)
+
+## 离线构建
+
+JDK 21 与 Python 3.11+，仅用已备妥的开发副本。传入包含 `mods` 与 `libraries` 的目录和独立核心文件。下列为占位路径。
+
+```text
+python -B build.py --kit KIT --core CORE.jar
+python -B test.py --kit KIT --core CORE.jar
+python -B test.py --kit KIT --core CORE.jar --layer 17 --bench 2
+```
+
+测试从指定版本读取原始方法，临时类不会进入分发包。原有 JAR 只作为输入。开发构建禁止部署。

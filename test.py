@@ -1,0 +1,63 @@
+"""Offline differential tests. All projections and class stubs stay in a temporary folder."""
+import json
+import os
+import subprocess
+import tempfile
+from pathlib import Path
+
+from build import ROOT, OUT, PKG, parser, build, compile_java, dependencies
+
+TEST = ROOT / "src/test"
+JAVA = TEST / "java" / PKG / "test"
+PREFIX = "io.github.crazynutlz.gtnut.test."
+
+
+def run(cwd, cp, cls, *params, options=()):
+    subprocess.run(["java", "-XX:ActiveProcessorCount=2", "-Xmx512m", "-ea", *options, "-cp",
+                    os.pathsep.join(map(str, cp)), (PREFIX + cls if cls != "CompatibilityTest" else PREFIX.replace(".test.", ".") + cls),
+                    *map(str, params)], cwd=cwd, check=True)
+
+
+def prepare(args, tmp, jar, overlay):
+    deps = dependencies(args)
+    libs = args.kit.resolve() / "libraries"
+
+    def library(name):
+        result, = libs.rglob(name + ".jar")
+        return result
+
+    files = [library("asm" + sub + "-9.9.1") for sub in ("", "-tree", "-util", "-analysis", "-commons")]
+    cp = [tmp, jar, deps["gt"], deps["uni"], *files, library("launchwrapper-1.12"),
+          library("jopt-simple-4.5"), library("guava-17.0"), library("gson-2.14.0"),
+          library("commons-io-2.18.0"), deps["mc"]]
+    compile_java(tmp, [*(TEST / "stubs").rglob("*.java"), JAVA / "Projection.java", JAVA / "Weave.java"],
+                 cp, release=17)
+    run(tmp, cp, "Projection", deps["gt"], tmp, overlay)
+    spec = json.loads((ROOT / "src/main/resources/mixins.gtnut.json").read_text("utf8"))
+    spec["mixins"] = ["CableMixin", "MachineSlotsMixin"]
+    (tmp / "mixins.gtnut.test.json").write_text(json.dumps(spec), "utf8")
+    # Stand in for the two early FML integrations absent from this no-world fixture.
+    # Only the actual GTNut mixins run in this JVM. Full FML discovery is a separate test.
+    for i, resource in enumerate(("mixins.gtnhmixins.json", "mixingasm.mixin.json")):
+        (tmp / resource).write_text(json.dumps({"package": "fixture.early" + str(i),
+                                                "minVersion": "0.8", "mixins": []}), "utf8")
+    run(tmp, cp, "Weave", tmp, jar, deps["gt"], deps["mc"])
+    return cp
+
+
+if __name__ == "__main__":
+    p = parser()
+    p.add_argument("--layer", choices=["base", "17", "both"], default="both")
+    p.add_argument("--bench", type=int, default=0)
+    args = p.parse_args()
+    jar = build(args)
+    for overlay in (["base", "17"] if args.layer == "both" else [args.layer]):
+        with tempfile.TemporaryDirectory(dir=OUT) as folder:
+            tmp = Path(folder)
+            cp = prepare(args, tmp, jar, overlay)
+            compile_java(tmp, [JAVA / (name + ".java") for name in
+                               ["Grid", "Differential", "Trial", "../CompatibilityTest"]], cp, release=17)
+            run(tmp, cp, "CompatibilityTest", dependencies(args)["gt"])
+            run(tmp, cp, "Differential")
+            for i in range(args.bench):
+                run(tmp, cp, "Trial", i, options=("-Xms256m",))
