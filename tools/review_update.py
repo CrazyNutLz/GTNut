@@ -21,6 +21,12 @@ FIXED = {
                  "gregtech/api/metatileentity/CommonBaseMetaTileEntity",
                  "gregtech/common/tileentities/generators/MTESteamTurbine",
                  "gregtech/api/covers/CoverRegistry", "gregtech/api/enums/GTValues"),
+    "query": ("gregtech/api/recipe/FindRecipeQuery", "gregtech/api/recipe/RecipeMap",
+              "gregtech/api/recipe/RecipeMapBackend", "gregtech/api/recipe/RecipeMapBackendProperties",
+              "gregtech/api/recipe/maps/FurnaceBackend", "gregtech/api/recipe/maps/NonGTBackend",
+              "gregtech/api/util/GTRecipe", "gregtech/api/util/GTUtility", "gregtech/api/util/GTStreamUtil"),
+    "ingredients": ("gregtech/api/recipe/lookup/", "gregtech/api/recipe/RecipeMapBackend",
+                    "gregtech/api/util/GTOreDictUnificator"),
     "loader": ("com/gtnewhorizon/gtnhmixins/", "org/spongepowered/asm/mixin/", "com/llamalad7/mixinextras/"),
 }
 

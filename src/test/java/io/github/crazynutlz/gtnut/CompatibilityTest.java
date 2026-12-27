@@ -33,6 +33,21 @@ public final class CompatibilityTest {
         assert Compatibility.select(true, gt, uni, p).isEmpty();
         p.setProperty("gtnut.slots", "true");
         assert Compatibility.select(true, gt, uni, p).equals(Collections.singletonList("MachineSlotsMixin"));
+        for (int k = 0; k < 4; ++k) {
+            Properties trial = new Properties();
+            trial.setProperty("gtnut.experimental.recipes", Boolean.toString((k & 1) != 0));
+            trial.setProperty("gtnut.experimental.order", Boolean.toString((k & 2) != 0));
+            var candidates = Compatibility.select(true, gt, uni, trial);
+            for (String name : Arrays.asList("RecipeBackendMixin", "RecipeQueryMixin"))
+                assert candidates.contains(name) == ((k & 1) != 0);
+            for (String name : Arrays.asList("IngredientMixin", "LookupBranchMixin", "LookupFrameMixin",
+                    "LookupIteratorMixin")) assert candidates.contains(name) == ((k & 2) != 0);
+            assert Compatibility.select(true, "different", uni, trial).isEmpty();
+            assert Compatibility.select(true, gt, "", trial).isEmpty();
+            assert Compatibility.select(false, gt, uni, trial).isEmpty();
+            trial.setProperty("gtnut.enabled", "false");
+            assert Compatibility.select(true, gt, uni, trial).isEmpty();
+        }
         Path dir = Files.createTempDirectory(Path.of("."), "flags");
         p.clear();
         assert Compatibility.select(true, gt, uni, Compatibility.switches(null, p)).isEmpty();
