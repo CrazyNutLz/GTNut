@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import os
+import re
 from pathlib import Path
 import subprocess
 import tempfile
@@ -9,8 +10,9 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "build"
-VERSION = "1.0.0-dev.4"
 PKG = "io/github/crazynutlz/gtnut"
+VERSION, = re.findall(r'public static final String VERSION = "(1\.0\.0-(?:dev|rc)\.[1-9]\d*)";',
+                      (ROOT / "src/main/java" / PKG / "GTNutMod.java").read_text("utf-8"))
 DEPS = {
     "gt": ("mods/gregtech-5.09.54.265.jar", "b969e11625a0298416a75b6e39703da795233edb71cb66f25fb9bbf654d75528"),
     "uni": ("mods/+unimixins-all-1.7.10-0.3.1.jar", "ad0ea4f92daf7bf7ec5c10e16258425e47929126954aea5d80df69ce26cd7318"),
@@ -61,6 +63,9 @@ def build(args):
     with tempfile.TemporaryDirectory(dir=OUT) as tmp:
         classes = Path(tmp) / "classes"
         compile_java(classes, (main / "java").rglob("*.java"), paths.values())
+        # Do not declare ModSide. JarJar 0.3.7 reads a non-public FML field
+        # on this server when that manifest attribute is present. GTNut checks
+        # the side via the public API before selecting either mixin.
         content = {"META-INF/MANIFEST.MF": (
             "Manifest-Version: 1.0\r\nImplementation-Title: GTNut\r\nImplementation-Version: " +
             VERSION + "\r\n\r\n").encode("ascii")}
@@ -71,13 +76,17 @@ def build(args):
             content[rel] = path.read_bytes()
         for rel in ("mixins.gtnut.json",):
             content[rel] = (main / "resources" / rel).read_bytes()
-        content["gtnut.version"] = (VERSION + "\n").encode("ascii")
+        content["mcmod.info"] = ('[{"modid":"gtnut","name":"GTNut","version":"' + VERSION
+                                  + '","mcversion":"1.7.10","description":"Server-side GT optimizations."}]\n').encode("ascii")
         jar = Path(tmp) / "dist.jar"
         with zipfile.ZipFile(jar, "x") as z:
             for name, data in content.items():
                 z.writestr(zipfile.ZipInfo(name), data)
         with zipfile.ZipFile(jar) as z:
-            if z.testzip() is not None or set(z.namelist()) != set(content):
+            if (z.testzip() is not None or set(z.namelist()) != set(content)
+                    or b"modside:" in z.read("META-INF/MANIFEST.MF").lower()
+                    or b"Lcpw/mods/fml/common/Mod;" not in z.read(PKG + "/GTNutMod.class")
+                    or b"Lcom/gtnewhorizon/gtnhmixins/LateMixin;" not in z.read(PKG + "/GTNut.class")):
                 raise ValueError("unexpected distribution")
         if target.is_symlink() or target.resolve() != target:
             raise ValueError("invalid destination")

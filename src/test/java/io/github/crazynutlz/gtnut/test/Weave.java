@@ -24,6 +24,7 @@ public final class Weave {
         Launch.classLoader = new LaunchClassLoader(urls);
         Thread.currentThread().setContextClassLoader(Launch.classLoader);
         MixinBootstrap.init();
+        com.llamalad7.mixinextras.MixinExtrasBootstrap.init();
         MixinEnvironment env = MixinEnvironment.getDefaultEnvironment();
         env.setSide(MixinEnvironment.Side.SERVER);
         Mixins.addConfiguration("mixins.gtnut.test.json");

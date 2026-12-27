@@ -18,7 +18,7 @@ def run(cwd, cp, cls, *params, options=()):
                     *map(str, params)], cwd=cwd, check=True)
 
 
-def prepare(args, tmp, jar, overlay):
+def prepare(args, tmp, jar, overlay, layout):
     deps = dependencies(args)
     libs = args.kit.resolve() / "libraries"
 
@@ -32,7 +32,7 @@ def prepare(args, tmp, jar, overlay):
           library("commons-io-2.18.0"), deps["mc"]]
     compile_java(tmp, [*(TEST / "stubs").rglob("*.java"), JAVA / "Projection.java", JAVA / "Weave.java"],
                  cp, release=17)
-    run(tmp, cp, "Projection", deps["gt"], tmp, overlay)
+    run(tmp, cp, "Projection", deps["gt"], tmp, overlay, layout)
     spec = json.loads((ROOT / "src/main/resources/mixins.gtnut.json").read_text("utf8"))
     spec["mixins"] = ["CableMixin", "MachineSlotsMixin"]
     (tmp / "mixins.gtnut.test.json").write_text(json.dumps(spec), "utf8")
@@ -48,16 +48,18 @@ def prepare(args, tmp, jar, overlay):
 if __name__ == "__main__":
     p = parser()
     p.add_argument("--layer", choices=["base", "17", "both"], default="both")
+    p.add_argument("--layout", choices=["plain", "sorted", "both"], default="both")
     p.add_argument("--bench", type=int, default=0)
     args = p.parse_args()
     jar = build(args)
     for overlay in (["base", "17"] if args.layer == "both" else [args.layer]):
-        with tempfile.TemporaryDirectory(dir=OUT) as folder:
-            tmp = Path(folder)
-            cp = prepare(args, tmp, jar, overlay)
-            compile_java(tmp, [JAVA / (name + ".java") for name in
-                               ["Grid", "Differential", "Trial", "../CompatibilityTest"]], cp, release=17)
-            run(tmp, cp, "CompatibilityTest", dependencies(args)["gt"])
-            run(tmp, cp, "Differential")
-            for i in range(args.bench):
-                run(tmp, cp, "Trial", i, options=("-Xms256m",))
+        for layout in (["plain", "sorted"] if args.layout == "both" else [args.layout]):
+            with tempfile.TemporaryDirectory(dir=OUT) as folder:
+                tmp = Path(folder)
+                cp = prepare(args, tmp, jar, overlay, layout)
+                compile_java(tmp, [JAVA / (name + ".java") for name in
+                                   ["Grid", "Differential", "Trial", "../CompatibilityTest"]], cp, release=17)
+                run(tmp, cp, "CompatibilityTest", dependencies(args)["gt"])
+                run(tmp, cp, "Differential")
+                for i in range(args.bench):
+                    run(tmp, cp, "Trial", i, options=("-Xms256m",))

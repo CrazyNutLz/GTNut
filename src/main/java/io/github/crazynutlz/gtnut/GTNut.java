@@ -7,10 +7,8 @@ import cpw.mods.fml.common.ModContainer;
 import cpw.mods.fml.relauncher.FMLLaunchHandler;
 import cpw.mods.fml.relauncher.Side;
 
-import java.io.InputStream;
 import java.util.Collections;
 import java.util.List;
-import java.util.Scanner;
 import java.util.Set;
 
 /** Late discovery only. No block, item, network, save or world registration. */
@@ -29,12 +27,9 @@ public final class GTNut implements ILateMixinLoader {
             String gt = Compatibility.digest(mod.getSource());
             String uni = Compatibility.digest(Compatibility.archiveOf(ILateMixinLoader.class));
             List<String> mixins = Compatibility.select(true, gt, uni, System.getProperties());
-            try (InputStream in = GTNut.class.getResourceAsStream("/gtnut.version");
-                 Scanner scanner = new Scanner(in, "US-ASCII")) {
-                System.out.println("[GTNut] " + scanner.nextLine() + " GT=" + mod.getVersion()
-                        + " knownGT=" + Compatibility.GT.equals(gt) + " knownLoader=" + Compatibility.UNI.equals(uni)
-                        + " selected=" + mixins);
-            }
+            System.out.println("[GTNut] " + GTNutMod.VERSION + " GT=" + mod.getVersion()
+                    + " knownGT=" + Compatibility.GT.equals(gt) + " knownLoader=" + Compatibility.UNI.equals(uni)
+                    + " selected=" + mixins);
             return mixins;
         } catch (Exception | LinkageError e) {
             return off("discovery failed " + e.getClass().getSimpleName());
