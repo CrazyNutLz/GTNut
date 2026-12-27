@@ -14,7 +14,7 @@ PREFIX = "io.github.crazynutlz.gtnut.test."
 
 def run(cwd, cp, cls, *params, options=()):
     subprocess.run(["java", "-XX:ActiveProcessorCount=2", "-Xmx512m", "-ea", *options, "-cp",
-                    os.pathsep.join(map(str, cp)), (PREFIX + cls if cls != "CompatibilityTest" else PREFIX.replace(".test.", ".") + cls),
+                    os.pathsep.join(map(str, cp)), (PREFIX + cls if cls not in ("CompatibilityTest", "GridChecks", "GridReplay") else PREFIX.replace(".test.", ".") + cls),
                     *map(str, params)], cwd=cwd, check=True)
 
 
@@ -49,6 +49,8 @@ def prepare(args, tmp, jar, overlay, layout, mode="both"):
     spec["mixins"] = [name for key, name in (("power", "CableMixin"), ("power", "DemandMixin"),
                                 ("faces", "FacesMixin"), ("slots", "MachineSlotsMixin"))
                       if mode in (key, "both")]
+    if mode == "grid":
+        spec["mixins"] = ["CableMixin", "DemandMixin", "HeadMixin", "ChargeWatchMixin", "BalanceMixin", "HistoryMixin"]
     (tmp / "mixins.gtnut.test.json").write_text(json.dumps(spec), "utf8")
     # Stand in for the two early FML integrations absent from this no-world fixture.
     # Only the actual GTNut mixins run in this JVM. Full FML discovery is a separate test.
@@ -63,7 +65,7 @@ if __name__ == "__main__":
     p = parser()
     p.add_argument("--layer", choices=["base", "17", "both"], default="both")
     p.add_argument("--layout", choices=["plain", "sorted", "both"], default="both")
-    p.add_argument("--mode", choices=["power", "slots", "faces", "both", "off"], default="both")
+    p.add_argument("--mode", choices=["power", "slots", "faces", "grid", "both", "off"], default="both")
     p.add_argument("--bench", type=int, default=0)
     args = p.parse_args()
     jar = build(args)
@@ -74,9 +76,13 @@ if __name__ == "__main__":
                 tmp = Path(folder)
                 cp = prepare(args, tmp, jar, overlay, layout, args.mode)
                 compile_java(tmp, [JAVA / (name + ".java") for name in
-                                   ["Grid", "LiveWires", "Differential", "MachineChecks", "Trial", "../CompatibilityTest"]], cp, release=17)
+                                   ["Grid", "LiveWires", "Differential", "MachineChecks", "HistoryChecks", "Trial", "../CompatibilityTest"]], cp, release=17)
                 run(tmp, cp, "CompatibilityTest", dependencies(args)["gt"])
                 run(tmp, cp, "Differential")
-                run(tmp, cp, "MachineChecks", str(args.mode in ("power", "both")).lower())
+                run(tmp, cp, "MachineChecks", str(args.mode in ("power", "both", "grid")).lower())
+                if args.mode == "grid":
+                    run(tmp, cp, "HistoryChecks")
+                    compile_java(tmp, [JAVA / "../GridChecks.java", JAVA / "../GridReplay.java"], cp, release=17)
+                    run(tmp, cp, "GridChecks")
                 for i in range(args.bench):
-                    run(tmp, cp, "Trial", i, options=("-Xms256m",))
+                    run(tmp, cp, "GridReplay" if args.mode == "grid" else "Trial", i, options=("-Xms256m",))

@@ -7,6 +7,7 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraftforge.common.util.ForgeDirection;
 
 public class MachineFixture extends TileEntity implements IGregTechTileEntity {
+    public long fixtureEu;
     public boolean usable = true;
     public final Cover[] covers = new Cover[6];
     public MachineFixture() { java.util.Arrays.fill(covers, CoverRegistry.NO_COVER); }

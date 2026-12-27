@@ -14,7 +14,7 @@ public final class CompatibilityTest {
         String uni = Compatibility.digest(Compatibility.archiveOf(ILateMixinLoader.class));
         if (!Compatibility.GT.equals(gt) || !Compatibility.UNI.equals(uni)) throw new AssertionError();
         Properties p = new Properties();
-        assert Compatibility.select(true, gt, uni, p).equals(Arrays.asList("CableMixin", "DemandMixin", "FacesMixin", "MachineSlotsMixin"));
+        assert Compatibility.select(true, gt, uni, p).equals(Arrays.asList("CableMixin", "DemandMixin", "MachineSlotsMixin"));
         assert Compatibility.select(false, gt, uni, p).isEmpty();
         assert Compatibility.select(true, gt.substring(1), uni, p).isEmpty();
         assert Compatibility.select(true, gt, uni + "0", p).isEmpty();
@@ -58,7 +58,15 @@ public final class CompatibilityTest {
                 var selected = Compatibility.select(true, gt, uni, expected);
                 int denied = mask | disabled;
                 assert selected.contains("DemandMixin") == ((denied & 11) == 0);
-                assert selected.contains("FacesMixin") == ((denied & 17) == 0);
+                assert !selected.contains("FacesMixin") && !selected.contains("HeadMixin")
+                        && !selected.contains("HistoryMixin");
+                expected.setProperty("gtnut.experimental.grid", "true");
+                expected.setProperty("gtnut.experimental.faces", "true");
+                expected.setProperty("gtnut.experimental.history", "true");
+                var extra = Compatibility.select(true, gt, uni, expected);
+                assert extra.contains("FacesMixin") == ((denied & 17) == 0);
+                assert extra.contains("HeadMixin") == ((denied & 11) == 0);
+                assert extra.contains("HistoryMixin") == ((denied & 1) == 0);
                 assert input.equals(original);
             }
             for (Path flag : flags) Files.deleteIfExists(flag);

@@ -27,6 +27,13 @@ public final class EnergyTargets extends PowerNodes {
     // Once demand is known, reserve enough room for every remaining candidate.
     private static long many(PowerNode node, ArrayList<ConsumerNode> sinks, long voltage, long amps) {
         int remaining = sinks.size();
+        if (remaining >= DemandGrid.MIN && sinks.get(0) instanceof DemandGrid.Head) {
+            Node[] ready = DemandGrid.recheck(sinks);
+            if (ready != null) {
+                if (ready.length == 0) return 0;
+                return PowerNodes.powerNode(node, null, new NodeList(ready), (int) voltage, (int) amps);
+            }
+        }
         Iterator<ConsumerNode> iterator = sinks.iterator();
         while (iterator.hasNext()) {
             ConsumerNode first = iterator.next();

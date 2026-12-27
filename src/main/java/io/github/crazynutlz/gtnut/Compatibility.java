@@ -77,9 +77,18 @@ public final class Compatibility {
         List<String> result = new ArrayList<>();
         if (enabled(settings, "power")) {
             result.add("CableMixin");
-            if (enabled(settings, "demand")) result.add("DemandMixin");
+            if (enabled(settings, "demand")) {
+                result.add("DemandMixin");
+                if ("true".equals(settings.getProperty("gtnut.experimental.grid"))) {
+                    result.add("HeadMixin");
+                    result.add("ChargeWatchMixin");
+                    result.add("BalanceMixin");
+                }
+            }
         }
-        if (enabled(settings, "faces")) result.add("FacesMixin");
+        if ("true".equals(settings.getProperty("gtnut.experimental.history"))) result.add("HistoryMixin");
+        if (enabled(settings, "faces") && "true".equals(settings.getProperty("gtnut.experimental.faces")))
+            result.add("FacesMixin");
         if (enabled(settings, "slots")) result.add("MachineSlotsMixin");
         return result;
     }

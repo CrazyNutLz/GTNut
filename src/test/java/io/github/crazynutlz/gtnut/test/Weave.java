@@ -32,15 +32,18 @@ public final class Weave {
         phase.setAccessible(true);
         phase.invoke(null, MixinEnvironment.Phase.DEFAULT);
         IMixinTransformer tx = (IMixinTransformer) env.getActiveTransformer();
-        for (String name : new String[] { Projection.CABLE, Projection.MACHINE, MachineProjection.BLOCK.replace('/', '.') }) {
+        for (String name : new String[] { Projection.CABLE, Projection.MACHINE, MachineProjection.BLOCK.replace('/', '.'),
+                "gregtech.api.metatileentity.MetaTileEntity", "gregtech.api.graphs.consumers.NodeGTBaseMetaTile" }) {
             Path file = fixtures.resolve(name.replace('.', '/') + ".class");
             byte[] before = Files.readAllBytes(file);
             byte[] after = tx.transformClassBytes(name, name, before);
             String mode = System.getProperty("trial.mode", "both");
-            boolean expected = mode.equals("both") ||
+            boolean extra = name.equals("gregtech.api.metatileentity.MetaTileEntity")
+                    || name.endsWith(".NodeGTBaseMetaTile");
+            boolean expected = extra ? mode.equals("grid") : mode.equals("both") ||
                     (name.equals(Projection.MACHINE) ? mode.equals("slots")
-                            : name.equals(Projection.CABLE) ? mode.equals("power")
-                            : mode.equals("power") || mode.equals("faces"));
+                            : mode.equals("power") || mode.equals("grid") ||
+                                    !name.equals(Projection.CABLE) && mode.equals("faces"));
             if (expected == (after == null || Arrays.equals(before, after)))
                 throw new AssertionError("unexpected transformation in mode " + mode + ": " + name);
             if (expected) Files.write(file, after);

@@ -77,6 +77,13 @@ final class MachineProjection implements Opcodes {
                 m.accept(out);
             }
         }
+        if (path.equals(BLOCK)) {
+            for (String fn : List.of("updateEntityProfiled", "injectEnergyUnits", "drainEnergyUnits",
+                    "handleEUOutput", "drawEnergy")) slice(src, out, fn);
+            setter(src, out, "setInitialValuesAsNBT", "mStoredEnergy");
+            setter(src, out, "setMetaTileEntity", "mMetaTileEntity");
+        }
+        if (path.equals(META + "MetaTileEntity")) setter(src, out, "setBaseMetaTileEntity", "mBaseMetaTileEntity");
         if (!fields.isEmpty() || !methods.isEmpty()) throw new AssertionError(path + " " + fields + methods);
         out.visitEnd();
         Path dest = root.resolve(file);
@@ -84,15 +91,80 @@ final class MachineProjection implements Opcodes {
         Files.write(dest, out.toByteArray());
     }
 
+    // Use the actual binding and NBT PUTFIELD instructions and descriptors.
+    // Omit the unrelated lifecycle code. The real server exercises the full methods.
+    private static void slice(ClassNode src, ClassWriter out, String method) {
+        var fn = src.methods.stream().filter(m -> m.name.equals(method) && !m.desc.contains(";D)"))
+                .findFirst().orElseThrow();
+        for (int duplicate = 0; duplicate < 2; ++duplicate) {
+            var mv = out.visitMethod(ACC_PUBLIC, (duplicate == 0 ? "" : "before") + fn.name, fn.desc, null, null);
+            mv.visitCode();
+            if (method.equals("handleEUOutput")) {
+                mv.visitVarInsn(ALOAD, 0);
+                mv.visitFieldInsn(GETFIELD, BLOCK, "fixtureEu", "J");
+                mv.visitVarInsn(LSTORE, 8);
+            }
+            boolean advance = method.equals("updateEntityProfiled");
+            boolean writing = false;
+            for (var op : fn.instructions) {
+                if (!writing && op instanceof org.objectweb.asm.tree.MethodInsnNode call
+                        && call.name.equals(advance ? "updateAvgEUIO" : "ensureAverageEUArrays")) {
+                    mv.visitVarInsn(ALOAD, 0);
+                    op.accept(mv);
+                    if (advance) { writing = true; break; }
+                    writing = true;
+                } else if (writing && op.getOpcode() >= 0) {
+                    op.accept(mv);
+                    if (op.getOpcode() == LASTORE) break;
+                }
+            }
+            if (!writing) throw new AssertionError(fn.name);
+            if (fn.desc.endsWith("J")) {
+                mv.visitInsn(LCONST_1);
+                mv.visitInsn(LRETURN);
+            } else if (fn.desc.endsWith("Z")) {
+                mv.visitInsn(ICONST_1);
+                mv.visitInsn(IRETURN);
+            } else mv.visitInsn(RETURN);
+            mv.visitMaxs(12, 10);
+            mv.visitEnd();
+        }
+    }
+
+    private static void setter(ClassNode src, ClassWriter out, String method, String field) {
+        var fn = src.methods.stream().filter(x -> x.name.equals(method)).findFirst().orElseThrow();
+        var mv = out.visitMethod(ACC_PUBLIC, fn.name, fn.desc, null, null);
+        mv.visitCode();
+        mv.visitVarInsn(ALOAD, 0);
+        mv.visitVarInsn(ALOAD, 1);
+        if (method.equals("setInitialValuesAsNBT")) {
+            mv.visitFieldInsn(GETFIELD, "net/minecraft/nbt/NBTTagCompound", "stored", "J");
+        } else if (method.equals("setMetaTileEntity")) mv.visitTypeInsn(CHECKCAST, META + "MetaTileEntity");
+        int n = 0;
+        for (var op : fn.instructions) if (op instanceof org.objectweb.asm.tree.FieldInsnNode f
+                && f.getOpcode() == PUTFIELD && f.name.equals(field)) {
+            f.accept(mv);
+            n++;
+        }
+        if (n != 1) throw new AssertionError(method);
+        mv.visitInsn(RETURN);
+        mv.visitMaxs(3, 3);
+        mv.visitEnd();
+    }
+
     void make() throws Exception {
+        String node = "gregtech/api/graphs/consumers/NodeGTBaseMetaTile.class";
+        String source = jar.getEntry(overlay + node) != null ? overlay + node : node;
+        Files.createDirectories(root.resolve(node).getParent());
+        Files.write(root.resolve(node), jar.getInputStream(jar.getEntry(source)).readAllBytes());
         String meta = META + "MetaTileEntity", tier = IMPL + "MTETieredMachineBlock";
         project(BLOCK, MachineFixture.class.getName().replace('.', '/'),
                 "mMetaTileEntity mStoredEnergy mReleaseEnergy mAcceptedAmperes mActiveEUInputs mActiveEUOutputs "
                 + "mFacing mAverageEUInput mAverageEUOutput mAverageEUInputIndex mAverageEUOutputIndex",
                 "canAcceptEnergyThisTick getFrontFacing isEnergyInputSide isEnergyOutputSide updateActiveEUIOFaces "
                 + "updateAvgEUIO ensureAverageEUArrays getAverageElectricInput getAverageElectricOutput");
-        project(meta, "java/lang/Object", "mBaseMetaTileEntity",
-                "getBaseMetaTileEntity getEUVar isElectric isEnetInput isEnetOutput isInputFacing isOutputFacing "
+        project(meta, MetaFixture.class.getName().replace('.', '/'), "mBaseMetaTileEntity",
+                "getBaseMetaTileEntity setEUVar getEUVar isElectric isEnetInput isEnetOutput isInputFacing isOutputFacing "
                 + "maxAmperesIn maxEUStore");
         project(tier, meta, "mTier", "");
         project(IMPL + "MTEBasicMachine", tier, "mEUt mMainFacing",

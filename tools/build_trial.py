@@ -23,9 +23,9 @@ def make(args):
     build.OUT.mkdir(exist_ok=True)
     if build.OUT.resolve() != build.OUT:
         raise ValueError("unexpected output")
-    if build.VERSION != "1.0.0-dev.22":
+    if build.VERSION != "1.0.0-dev.24":
         raise ValueError("only the reviewed development source can run this trial")
-    version = "1.0.0-dev.102"
+    version = "1.0.0-dev.103"
     with tempfile.TemporaryDirectory(dir=build.OUT) as tmp:
         tmp = Path(tmp)
         shutil.copyfile(ROOT / "build.py", tmp / "build.py")
@@ -38,16 +38,21 @@ def make(args):
     @Mod.EventHandler public void install(cpw.mods.fml.common.event.FMLInitializationEvent event)
             throws Exception { TrialMode.enable(); }
 """)
-        # Within each balanced quartet, compare original / RC.1 / +demand / +demand +faces.
-        ref = "io.github.crazynutlz.gtnut.TrialMode.mask"
-        change(p / "mixin/CableMixin.java", "if (!node.mHadVoltage) return;",
-               f"if ({ref} == 0 || !node.mHadVoltage) return;")
-        change(p / "mixin/MachineSlotsMixin.java", "ItemStack[] storage = mInventory;",
-               f"if ({ref} == 0) return new TIntArrayList(); ItemStack[] storage = mInventory;")
-        change(p / "EnergyTargets.java", "if (sink.getClass() == NodeGTBaseMetaTile.class",
-               f"if ({ref} >= 2 && sink.getClass() == NodeGTBaseMetaTile.class")
-        change(p / "mixin/FacesMixin.java", "BaseMetaTileEntity tile =",
-               f"if ({ref} != 3) return; BaseMetaTileEntity tile =")
+        # Same live demand baseline. Two experimental paths in a balanced 2x2.
+        ref = "io.github.crazynutlz.gtnut.TrialMode"
+        change(p / "GTNut.java", "List<String> mixins = Compatibility.select", """
+            settings.setProperty("gtnut.experimental.grid", "true");
+            settings.setProperty("gtnut.experimental.history", "true");
+            List<String> mixins = Compatibility.select""")
+        change(p / "EnergyTargets.java", "if (remaining >= DemandGrid.MIN",
+               f"if (remaining >= DemandGrid.MIN && ({ref}.mask & 1) != 0")
+        change(p / "DemandGrid.java", "return concurrent ? null : result;",
+               "TrialMode.hits++; return concurrent ? null : result;")
+        change(p / "mixin/HistoryMixin.java", "long owner = gtnut$writer;\n        if (owner !=",
+               f"if (({ref}.mask & 2) == 0) {{ gtnut$in = null; updateAvgEUIO(); return; }} "
+               "long owner = gtnut$writer; if (owner !=")
+        change(p / "mixin/HistoryMixin.java", "int touched = gtnut$written;",
+               f"{ref}.advances++; int touched = gtnut$written;")
         subprocess.run([sys.executable, "-B", tmp / "build.py", "--kit", args.kit.absolute(),
                         "--core", args.core.absolute()], check=True)
         file = tmp / "build" / ("GTNut-" + version + ".jar")

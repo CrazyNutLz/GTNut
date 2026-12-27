@@ -11,6 +11,7 @@ import java.lang.reflect.Method;
 /** Lab-only paired diagnostic. The distribution builder excludes all test sources. */
 public final class TrialMode {
     public static int mask;
+    public static long hits, advances;
     private final ThreadMXBean meter = (ThreadMXBean) ManagementFactory.getThreadMXBean();
     private final long[] bytes = new long[2800];
     private final long[][] slices = new long[6][2800], times = new long[256][];
@@ -21,9 +22,9 @@ public final class TrialMode {
 
     public static void enable() throws Exception {
         File root = new File(".").getCanonicalFile();
-        if (!root.getName().equals("nut-pack-hW") || !root.toString().equals(System.getProperty("nut.lab.root"))
+        if (!root.getName().equals("nut-pack-hY") || !root.toString().equals(System.getProperty("nut.lab.root"))
                 || !new File(root, ".isolated").isFile() || !Boolean.getBoolean("nut.lab.denseIndustry"))
-            throw new IllegalStateException("isolated hW only");
+            throw new IllegalStateException("isolated hY only");
         FMLCommonHandler.instance().bus().register(new TrialMode());
     }
 
@@ -70,7 +71,9 @@ public final class TrialMode {
             }
             if (tick == 1590) bind(false);
             mask = treatment(tick);
+            if (tick == 1601) hits = advances = 0;
             if (tick == 4401) {
+                System.out.println("GTNutProof hits=" + hits + " advances=" + advances);
                 for (int offset = 0; offset < bytes.length; offset += 25) {
                     StringBuilder line = new StringBuilder("GTNutPairs tick=").append(1601 + offset)
                             .append(" mode=").append(treatment(1601 + offset)).append(" bytes=");
