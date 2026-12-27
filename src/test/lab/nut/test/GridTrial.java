@@ -27,6 +27,14 @@ final class GridTrial {
         String actual = power ? (slots ? "both" : "power") : (slots ? "slots" : "none");
         System.out.println("GTNutGrid woven=" + actual + " requested=" + mode);
         require(actual.equals(mode), "unexpected injected methods");
+        for (String name : new String[]{"BaseMetaTileEntity", "MetaTileEntity", "implementations.MTECable"}) {
+            List<String> methods = new ArrayList<>();
+            for (Method m : type("gregtech.api.metatileentity." + name).getDeclaredMethods()) {
+                if (m.getName().contains("gtnut$")) methods.add(m.getName());
+            }
+            java.util.Collections.sort(methods);
+            System.out.println("GTNutHooks " + name + "=" + methods);
+        }
     }
 
     private static boolean present(String target, String method) throws Exception {

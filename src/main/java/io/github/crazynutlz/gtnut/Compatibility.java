@@ -55,6 +55,8 @@ public final class Compatibility {
         disableIfPresent(config, effective, "enabled", "gtnut-disable.flag");
         disableIfPresent(config, effective, "power", "gtnut-disable-power.flag");
         disableIfPresent(config, effective, "slots", "gtnut-disable-slots.flag");
+        disableIfPresent(config, effective, "demand", "gtnut-disable-demand.flag");
+        disableIfPresent(config, effective, "faces", "gtnut-disable-faces.flag");
         return effective;
     }
 
@@ -73,7 +75,11 @@ public final class Compatibility {
             return Collections.emptyList();
         }
         List<String> result = new ArrayList<>();
-        if (enabled(settings, "power")) result.add("CableMixin");
+        if (enabled(settings, "power")) {
+            result.add("CableMixin");
+            if (enabled(settings, "demand")) result.add("DemandMixin");
+        }
+        if (enabled(settings, "faces")) result.add("FacesMixin");
         if (enabled(settings, "slots")) result.add("MachineSlotsMixin");
         return result;
     }

@@ -2,6 +2,8 @@ package gregtech.common.covers;
 
 public class Cover {
     public int mask;
+    public boolean letsEnergyIn() { return (mask & 1) == 0; }
+    public boolean letsEnergyOut() { return (mask & 2) == 0; }
     public long events;
     public boolean letsItemsIn(int i) {
         events = events * 31 + i * 3 + 1;

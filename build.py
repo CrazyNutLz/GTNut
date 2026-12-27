@@ -17,6 +17,18 @@ DEPS = {
     "gt": ("mods/gregtech-5.09.54.265.jar", "b969e11625a0298416a75b6e39703da795233edb71cb66f25fb9bbf654d75528"),
     "uni": ("mods/+unimixins-all-1.7.10-0.3.1.jar", "ad0ea4f92daf7bf7ec5c10e16258425e47929126954aea5d80df69ce26cd7318"),
     "core": ("", "5e6da464c344927e734679ca9af9a343c694f1c5544a5b6fc7c44409d67ebe39"),
+    "appliedenergistics2": ("mods/appliedenergistics2-rv3-beta-1095-GTNH.jar",
+          "f66e1d5db3496a209f48e6264c566264c50b0f00f071e2a29efc93611696dbea"),
+    "gtnhlib": ("mods/gtnhlib-0.11.54.jar",
+          "61340948f200ce52f210380ec00ec763fe867fac10c6342743e04c1688e85039"),
+    "industrialcraft": ("mods/industrialcraft-2-2.2.828-experimental.jar",
+          "de1d4597972be036eccd1c3b37e9980c3c9d9cdb92f52df2bf470971873893f6"),
+    "modularui": ("mods/modularui-1.3.4.jar",
+          "9221b07c9b09725fc4e935cf63e8116751667fe9c0e7a98bd523a6411141b33f"),
+    "modularui2": ("mods/modularui2-2.3.94-1.7.10.jar",
+          "5fee68e74b5d20eb5b2e8a5de668c74a1975bd0f8a6f463ed2be98844803dfdc"),
+    "structurelib": ("mods/structurelib-1.4.47.jar",
+          "b434f3fa8be3e3f9d27bbba028a6284654bead5d4a5eb5ada88b5116187b9d90"),
     "mc": ("libraries/net/minecraft/server/1.7.10/server-1.7.10.jar",
            "c70870f00c4024d829e154f7e5f4e885b02dd87991726a3308d81f513972f3fc"),
 }
@@ -62,10 +74,10 @@ def build(args):
     target = OUT / ("GTNut-" + VERSION + ".jar")
     with tempfile.TemporaryDirectory(dir=OUT) as tmp:
         classes = Path(tmp) / "classes"
-        # The obfuscated game jar does not expose the runtime SRG ItemStack name.
-        # Use only its array descriptor at compile time. Never include the stub.
+        # The obfuscated game archive omits SRG names. Minecraft stubs supply
+        # the compile-time descriptors only. All GT signatures come from the pinned JAR.
         api = Path(tmp) / "api"
-        compile_java(api, [ROOT / "src/test/stubs/net/minecraft/item/ItemStack.java"], [])
+        compile_java(api, (ROOT / "src/test/stubs/net/minecraft").rglob("*.java"), [])
         compile_java(classes, (main / "java").rglob("*.java"), [api, *paths.values()])
         # Do not declare ModSide. JarJar 0.3.7 reads a non-public FML field
         # on this server when that manifest attribute is present. GTNut checks

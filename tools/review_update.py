@@ -14,7 +14,13 @@ FIXED = {
               "gregtech/api/interfaces/tileentity/IGregTechTileEntity"),
     "machines": ("gregtech/api/metatileentity/BaseMetaTileEntity", "gregtech/api/metatileentity/MetaTileEntity",
                  "gregtech/api/metatileentity/implementations/MTEBasicMachine",
-                 "gregtech/api/metatileentity/implementations/MTEBasicGenerator"),
+                 "gregtech/api/metatileentity/implementations/MTEBasicGenerator",
+                 "gregtech/api/metatileentity/implementations/MTEBasicMachineWithRecipe",
+                 "gregtech/api/metatileentity/implementations/MTEHatchEnergy",
+                 "gregtech/api/metatileentity/implementations/MTETieredMachineBlock",
+                 "gregtech/api/metatileentity/CommonBaseMetaTileEntity",
+                 "gregtech/common/tileentities/generators/MTESteamTurbine",
+                 "gregtech/api/covers/CoverRegistry", "gregtech/api/enums/GTValues"),
     "loader": ("com/gtnewhorizon/gtnhmixins/", "org/spongepowered/asm/mixin/", "com/llamalad7/mixinextras/"),
 }
 

@@ -103,6 +103,7 @@ public final class Projection {
             String overlay = args[2].equals("base") ? "" : "META-INF/versions/17/";
             boolean reorder = args[3].equals("sorted");
             System.out.println("layout " + args[3]);
+            new MachineProjection(jar, dest, overlay, reorder).make();
             make(jar, dest, overlay, CABLE, "transferElectricity", reorder);
             make(jar, dest, overlay, MACHINE, "func_94128_d", reorder);
         }

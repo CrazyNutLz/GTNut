@@ -40,8 +40,10 @@ def stage(source, dest):
             marker = "    private void step() throws Exception {"
             if s.count(marker) != 1:
                 raise ValueError("unknown probe")
-            s = s.replace(marker, "    private GridTrial extra;\n    private LiveTail[] tails;\n    private IndustrialProbe wireless;\n\n" + marker + """
+            s = s.replace(marker, "    private SharedBus shared;\n    private GridTrial extra;\n    private LiveTail[] tails;\n    private IndustrialProbe wireless;\n\n" + marker + """
         if (tick == 10) GridTrial.checkWeaving();
+        if (tick == 90) shared = new SharedBus(regular, pass == 1);
+        if (shared != null) shared.step(tick);
         if (tick == (pass == 1 ? 390 : 100)) {
             wireless = new IndustrialProbe(16, 1);
             log(wireless.wireless(4, pass == 1, 0, false));
@@ -64,4 +66,4 @@ def stage(source, dest):
         out.write_text(s, "utf-8", newline="\n")
         files.append(out)
     extra = ROOT / "src/test/lab/nut/test"
-    return [*files, extra / "GridTrial.java", extra / "LiveTail.java"]
+    return [*files, extra / "GridTrial.java", extra / "LiveTail.java", extra / "SharedBus.java"]

@@ -11,7 +11,7 @@ def require(value, reason):
         raise ValueError(reason)
 
 
-def compare(log):
+def compare(log, names=("original", "power", "slots", "both")):
     from report_series import frames, validate_tick
     require("GTNutPairs verified=1600" in log and "GTNutPairs verified=4400" in log
             and "NutMatrix COMPLETE" in log and "NutMatrix FAILED" not in log, "incomplete experiment")
@@ -34,7 +34,7 @@ def compare(log):
         pairs[j // 4][mode] = (times[start:start + 24], mem[:24])
     require(all(set(block) == set(range(4)) for block in pairs), "missing treatment")
     result = {}
-    for mode, name in enumerate(("original", "power", "slots", "both")):
+    for mode, name in enumerate(names):
         def diffs(k):
             return [st.mean(block[0][k]) - st.mean(block[mode][k]) for block in pairs]
 
@@ -49,6 +49,25 @@ def compare(log):
                             wins=sum(x > 0 for x in d), byte_delta=st.mean(a),
                             windows_ms=[st.mean(d[k:k+4]) for k in range(0, 28, 4)],
                             windows_bytes=[st.mean(a[k:k+4]) for k in range(0, 28, 4)])
+    slices = re.findall(r"GTNutSlice tick=(\d+) group=(\d+) ns=([\d,]+)", log)
+    if slices:
+        groups = ("dense", "industrial", "wireless", "idle_bus", "partial_bus", "busy_bus")
+        require(len(slices) == len(groups) * len(raw), "missing world timings")
+        samples = {key: [[] for _ in names] for key in groups}
+        for j, (tick, group, data) in enumerate(slices):
+            slot, k = divmod(j, len(groups))
+            require(tick == raw[slot][0] and int(group) == k, "misaligned slice")
+            mode = int(raw[slot][1])
+            ns = [int(n) for n in data.rstrip(",").split(",")]
+            require(len(ns) == 25 and min(ns) > 0, "bad slice")
+            samples[groups[k]][mode].append(st.mean(ns[:24]) / 1e6)
+        for group in groups:
+            for mode, name in enumerate(names):
+                values = samples[group][mode]
+                require(len(values) == len(pairs), "unbalanced slices")
+                changes = [x - y for x, y in zip(samples[group][0], values)]
+                result[name].setdefault("world_ms", {})[group] = dict(mean=st.mean(values), median=st.median(values),
+                        paired=st.mean(changes), paired_median=st.median(changes), wins=sum(x > 0 for x in changes))
     return result
 
 

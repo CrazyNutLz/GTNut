@@ -14,7 +14,7 @@ public final class CompatibilityTest {
         String uni = Compatibility.digest(Compatibility.archiveOf(ILateMixinLoader.class));
         if (!Compatibility.GT.equals(gt) || !Compatibility.UNI.equals(uni)) throw new AssertionError();
         Properties p = new Properties();
-        assert Compatibility.select(true, gt, uni, p).equals(Arrays.asList("CableMixin", "MachineSlotsMixin"));
+        assert Compatibility.select(true, gt, uni, p).equals(Arrays.asList("CableMixin", "DemandMixin", "FacesMixin", "MachineSlotsMixin"));
         assert Compatibility.select(false, gt, uni, p).isEmpty();
         assert Compatibility.select(true, gt.substring(1), uni, p).isEmpty();
         assert Compatibility.select(true, gt, uni + "0", p).isEmpty();
@@ -27,6 +27,8 @@ public final class CompatibilityTest {
         }
         p.clear();
         p.setProperty("gtnut.slots", "false");
+        p.setProperty("gtnut.demand", "false");
+        p.setProperty("gtnut.faces", "false");
         assert Compatibility.select(true, gt, uni, p).equals(Collections.singletonList("CableMixin"));
         p.setProperty("gtnut.power", "false");
         assert Compatibility.select(true, gt, uni, p).isEmpty();
@@ -36,15 +38,16 @@ public final class CompatibilityTest {
         p.clear();
         assert Compatibility.select(true, gt, uni, Compatibility.switches(null, p)).isEmpty();
         assert Compatibility.select(true, gt, uni, Compatibility.switches(dir.resolve("missing").toFile(), p)).isEmpty();
-        for (int mask = 0; mask < 8; mask++) {
+        for (int mask = 0; mask < 32; mask++) {
             Path[] flags = {dir.resolve("gtnut-disable.flag"), dir.resolve("gtnut-disable-power.flag"),
-                    dir.resolve("gtnut-disable-slots.flag")};
+                    dir.resolve("gtnut-disable-slots.flag"), dir.resolve("gtnut-disable-demand.flag"),
+                    dir.resolve("gtnut-disable-faces.flag")};
             for (int i = 0; i < flags.length; i++) {
                 if ((mask & (1 << i)) != 0) Files.createFile(flags[i]);
             }
-            for (int disabled = 0; disabled < 8; disabled++) {
+            for (int disabled = 0; disabled < 32; disabled++) {
                 Properties input = new Properties(), expected = new Properties();
-                String[] keys = {"gtnut.enabled", "gtnut.power", "gtnut.slots"};
+                String[] keys = {"gtnut.enabled", "gtnut.power", "gtnut.slots", "gtnut.demand", "gtnut.faces"};
                 for (int i = 0; i < keys.length; ++i) {
                     input.setProperty(keys[i], Boolean.toString((disabled & (1 << i)) == 0));
                     expected.setProperty(keys[i], Boolean.toString(((mask | disabled) & (1 << i)) == 0));
@@ -52,6 +55,10 @@ public final class CompatibilityTest {
                 Object original = input.clone();
                 assert Compatibility.select(true, gt, uni, Compatibility.switches(dir.toFile(), input))
                         .equals(Compatibility.select(true, gt, uni, expected));
+                var selected = Compatibility.select(true, gt, uni, expected);
+                int denied = mask | disabled;
+                assert selected.contains("DemandMixin") == ((denied & 11) == 0);
+                assert selected.contains("FacesMixin") == ((denied & 17) == 0);
                 assert input.equals(original);
             }
             for (Path flag : flags) Files.deleteIfExists(flag);
@@ -79,6 +86,6 @@ public final class CompatibilityTest {
             assert Arrays.equals(sequence, buffer.toArray());
             assert buffer.toArray() != buffer.toArray();
         }
-        System.out.println("PASS exact identities, version and side guards, 64 marker/property combinations, 256 small layouts, slot spill");
+        System.out.println("PASS exact identities, version and side guards, 1024 marker/property combinations, 256 small layouts, slot spill");
     }
 }
