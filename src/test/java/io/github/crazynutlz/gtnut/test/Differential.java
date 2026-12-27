@@ -69,7 +69,11 @@ public final class Differential {
     }
 
     private static void scenario(Consumer<Grid> setup, Class<?> expected) {
-        Grid a = new Grid(false, 2), b = new Grid(true, 2);
+        scenario(2, setup, expected);
+    }
+
+    private static void scenario(int width, Consumer<Grid> setup, Class<?> expected) {
+        Grid a = new Grid(false, width), b = new Grid(true, width);
         for (Grid grid : new Grid[]{a, b}) {
             grid.root.mHadVoltage = true;
             setup.accept(grid);
@@ -176,6 +180,33 @@ public final class Differential {
         System.out.println("PASS " + count + " paired face, identity and reverse-number cases");
     }
 
+    private static void largerLists() {
+        for (int width : new int[]{3, 4, 8, 16}) {
+            for (int i = 0; i < width; i++) {
+                int last = i;
+                scenario(width, g -> {
+                    for (int j = 0; j < last; j++) g.sinks.get(j).need = false;
+                    g.sinks.get(last).onDemand = g.all::clear;
+                }, java.util.ConcurrentModificationException.class);
+                scenario(width, g -> {
+                    for (int j = 0; j < last; j++) g.sinks.get(j).need = false;
+                    g.sinks.get(last).onDemand = () -> {
+                        g.sinks.get(last).onDemand = null;
+                        g.transfer(SIDE, 32, 1);
+                    };
+                }, null);
+                scenario(width, g -> {
+                    g.sinks.get(last).onDemand = () -> { throw new IllegalStateException(); };
+                }, IllegalStateException.class);
+                scenario(width, g -> {
+                    g.sinks.get(last).onDemand = () -> g.all.set(width - 1, g.sinks.get(width - 1));
+                    g.sinks.get(0).onInject = g.all::clear;
+                }, null);
+            }
+        }
+        System.out.println("PASS 124 larger-list mutation, throw and reentry pairs");
+    }
+
     private static void chainChecks() {
         TileEntity key = new TileEntity();
         for (int hops = 1; hops <= 8; ++hops) {
@@ -201,8 +232,17 @@ public final class Differential {
 
     private static void inventory() {
         CommonMetaTileEntity a = new CommonMetaTileEntity(), b = new CommonMetaTileEntity();
+        int[] capacities = {0, 1, 3, 6, 63, 64, 65, 132};
         Random random = new Random(1252);
         for (int n = 0; n < 20000; ++n) {
+            if (n % 9 == 0) {
+                a = new CommonMetaTileEntity();
+                b = new CommonMetaTileEntity();
+            } else {
+                int capacity = capacities[n % 9 - 1];
+                a = new CommonMetaTileEntity(capacity);
+                b = new CommonMetaTileEntity(capacity);
+            }
             a.inventory = b.inventory = n % 134;
             a.valid = b.valid = random.nextLong();
             a.base.cover.mask = b.base.cover.mask = random.nextInt();
@@ -226,6 +266,7 @@ public final class Differential {
         inventory();
         chainChecks();
         terminalChecks();
+        largerLists();
         LiveWires.test();
         FutureTask<Void> other = new FutureTask<>(() -> { selection(1337); unusual(); return null; });
         new Thread(other, "separate-fixtures").start();

@@ -22,10 +22,10 @@ public abstract class CableMixin {
             cancellable = true, require = 1, allow = 1, remap = false)
     private void gtnut$select(ForgeDirection side, long voltage, long amps, HashSet<?> visited,
                              CallbackInfoReturnable<Long> result, @Local PowerNode node) {
-        // Preserve GT's initial voltage pulse, custom containers and unbounded networks verbatim.
+        // Initial voltage and custom list implementations belong to GT.
         if (!node.mHadVoltage) return;
         ArrayList<ConsumerNode> sinks = node.mConsumers;
-        if (sinks != null && sinks.getClass() == ArrayList.class && sinks.size() <= EnergyTargets.LIMIT) {
+        if (sinks != null && sinks.getClass() == ArrayList.class) {
             result.setReturnValue(EnergyTargets.send(node, sinks, voltage, amps));
         }
     }

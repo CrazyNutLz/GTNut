@@ -25,12 +25,30 @@ def stage(source, dest):
         s = raw.decode("utf-8").replace("\r\n", "\n")
         if name == "Industrial":
             s = s.replace("private ", "")  # make test observations package visible
+            # Use sixteen anchored worlds outside the industrial footprint.
+            # Fund one actual 128k transfer per owner plus a unique remainder.
+            for variable, number in (("a", 1100), ("b", 1101)):
+                old = f'Object {variable} = get(Bukkit.getWorld("PERSONAL_DIM_" + ({number} + d)'
+                if s.count(old) != 1:
+                    raise ValueError("unexpected wireless coordinates")
+                s = s.replace(old, old.replace(str(number), str(number + 168)))
+            initial = "int target = index % 2 == 0 ? 256000 : 128000;"
+            if s.count(initial) != 1:
+                raise ValueError("unexpected wireless budget")
+            s = s.replace(initial, "int target = 128000;")
         if name == "Industry15":
             marker = "    private void step() throws Exception {"
             if s.count(marker) != 1:
                 raise ValueError("unknown probe")
-            s = s.replace(marker, "    private GridTrial extra;\n    private LiveTail[] tails;\n\n" + marker + """
+            s = s.replace(marker, "    private GridTrial extra;\n    private LiveTail[] tails;\n    private IndustrialProbe wireless;\n\n" + marker + """
         if (tick == 10) GridTrial.checkWeaving();
+        if (tick == (pass == 1 ? 390 : 100)) {
+            wireless = new IndustrialProbe(16, 1);
+            log(wireless.wireless(4, pass == 1, 0, false));
+        }
+        if (pass == 1 && (tick == 1550 || tick == 4450 || tick == 5550))
+            log(wireless.wireless(4, false, tick, tick == 5550));
+        if (pass == 2 && tick == 1500) log(wireless.wireless(4, false, tick, true));
         if (tick == 714) extra = new GridTrial(regular, world(20), pass == 1);
         if (extra != null) extra.step(tick);
         if (tick == (pass == 1 ? 5620 : 100)) {

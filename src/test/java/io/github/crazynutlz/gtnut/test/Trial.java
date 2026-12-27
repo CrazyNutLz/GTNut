@@ -14,7 +14,7 @@ public final class Trial {
     static final long ID = Thread.currentThread().getId();
     static volatile long sink;
     static final int[][] escaped = new int[256][];
-    final String name;
+    String name;
     final int steps, width, duty;
     final CommonMetaTileEntity[] machines;
     final MTECable[] cables;
@@ -32,10 +32,11 @@ public final class Trial {
         machines = slots ? new CommonMetaTileEntity[128] : null;
         for (int i = 0; i < 128; ++i) {
             if (slots) {
-                CommonMetaTileEntity m = machines[i] = new CommonMetaTileEntity();
+                int length = mixed ? new int[]{0, 1, 4, 4, 5, 9, 26, 133}[i % 8] : size;
+                CommonMetaTileEntity m = machines[i] = new CommonMetaTileEntity(length);
                 m.base.cover.mask = mixed ? (i * 71316953) : -1;
                 m.valid = mixed ? (0x4befcadfe78ca689L * i) : -1;
-                m.inventory = mixed ? new int[]{0, 1, 4, 4, 5, 9, 26, 133}[i % 8] : size;
+                m.inventory = length;
             } else {
                 Grid g = new Grid(false, size, false, mixed ? 1 : 0);
                 g.observe = false;
@@ -117,5 +118,11 @@ public final class Trial {
         for (int i = 0; i < order.length; ++i)
             new Trial(true, order[(i + first * 3) % order.length], 0).test(first);
         new Trial(true, 9, 0, true).test(first);
+        for (int n = 0; n < 3; n++) {
+            Trial t = new Trial(true, n == 0 ? 8 : 128, 0);
+            t.name = new String[]{"basicEight", "closed128", "few128"}[n];
+            for (CommonMetaTileEntity machine : t.machines) machine.valid = n == 0 ? 0x6a : n == 1 ? 0 : 3;
+            t.test(first);
+        }
     }
 }

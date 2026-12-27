@@ -62,7 +62,11 @@ def build(args):
     target = OUT / ("GTNut-" + VERSION + ".jar")
     with tempfile.TemporaryDirectory(dir=OUT) as tmp:
         classes = Path(tmp) / "classes"
-        compile_java(classes, (main / "java").rglob("*.java"), paths.values())
+        # The obfuscated game jar does not expose the runtime SRG ItemStack name.
+        # Use only its array descriptor at compile time. Never include the stub.
+        api = Path(tmp) / "api"
+        compile_java(api, [ROOT / "src/test/stubs/net/minecraft/item/ItemStack.java"], [])
+        compile_java(classes, (main / "java").rglob("*.java"), [api, *paths.values()])
         # Do not declare ModSide. JarJar 0.3.7 reads a non-public FML field
         # on this server when that manifest attribute is present. GTNut checks
         # the side via the public API before selecting either mixin.

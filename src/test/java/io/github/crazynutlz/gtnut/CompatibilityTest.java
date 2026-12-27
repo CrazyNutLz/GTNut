@@ -57,13 +57,28 @@ public final class CompatibilityTest {
             for (Path flag : flags) Files.deleteIfExists(flag);
         }
         Files.delete(dir);
+        for (int mask = 0; mask < 256; ++mask) {
+            SlotBuffer buffer = new SlotBuffer(8);
+            int[] expected = new int[Integer.bitCount(mask)];
+            for (int slot = 0, i = 0; slot < 8; slot++) {
+                if ((mask & (1 << slot)) != 0) {
+                    buffer.add(slot);
+                    expected[i++] = slot;
+                }
+            }
+            int[] a = buffer.toArray();
+            assert Arrays.equals(expected, a);
+            Arrays.fill(a, -1);
+            int[] another = buffer.toArray();
+            assert a != another && Arrays.equals(expected, another);
+        }
         for (int[] sequence : new int[][]{{0, 0}, {9, 4, 0}, {-1, 0, 3}, {4, 64, 6, 128, -1},
                 {0, 1, 2, 4, 26, 63, 64, 65}, {Integer.MIN_VALUE, Integer.MAX_VALUE}}) {
-            SlotBuffer buffer = new SlotBuffer();
+            SlotBuffer buffer = new SlotBuffer(sequence.length / 2);
             for (int value : sequence) buffer.add(value);
             assert Arrays.equals(sequence, buffer.toArray());
             assert buffer.toArray() != buffer.toArray();
         }
-        System.out.println("PASS exact identities, version and side guards, 64 marker/property combinations, slot spill");
+        System.out.println("PASS exact identities, version and side guards, 64 marker/property combinations, 256 small layouts, slot spill");
     }
 }

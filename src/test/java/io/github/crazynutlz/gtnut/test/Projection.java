@@ -33,9 +33,39 @@ public final class Projection {
         init.visitInsn(Opcodes.RETURN);
         init.visitMaxs(1, 1);
         init.visitEnd();
+        if (name.equals(MACHINE)) {
+            String desc = "[Lnet/minecraft/item/ItemStack;";
+            var storage = src.fields.stream().filter(f -> f.name.equals("mInventory") && f.desc.equals(desc))
+                    .findFirst().orElseThrow();
+            if ((storage.access & Opcodes.ACC_FINAL) == 0) throw new AssertionError("storage changed");
+            storage.accept(out);
+            var sized = out.visitMethod(Opcodes.ACC_PUBLIC, "<init>", "(I)V", null, null);
+            sized.visitCode();
+            sized.visitVarInsn(Opcodes.ALOAD, 0);
+            sized.visitMethodInsn(Opcodes.INVOKESPECIAL, base, "<init>", "()V", false);
+            sized.visitVarInsn(Opcodes.ALOAD, 0);
+            sized.visitVarInsn(Opcodes.ILOAD, 1);
+            sized.visitTypeInsn(Opcodes.ANEWARRAY, "net/minecraft/item/ItemStack");
+            sized.visitFieldInsn(Opcodes.PUTFIELD, binary, "mInventory", desc);
+            sized.visitInsn(Opcodes.RETURN);
+            sized.visitMaxs(2, 2);
+            sized.visitEnd();
+        }
         int seen = 0;
         for (MethodNode fn : src.methods) {
             if (fn.name.equals(method)) {
+                if (name.equals(MACHINE)) {
+                    var calls = new java.util.ArrayList<String>();
+                    for (var insn : fn.instructions) {
+                        if (insn instanceof org.objectweb.asm.tree.MethodInsnNode call &&
+                                call.owner.startsWith("gnu/trove/")) {
+                            calls.add(call.owner + "." + call.name + call.desc);
+                        }
+                    }
+                    if (!calls.equals(java.util.List.of("gnu/trove/list/array/TIntArrayList.<init>()V",
+                            "gnu/trove/list/TIntList.add(I)Z", "gnu/trove/list/TIntList.toArray()[I")))
+                        throw new AssertionError("review temporary slot API " + calls);
+                }
                 if (reorder) {
                     // Reproduce the FML remap: the earlier ASTORE of the temporary Node
                     // precedes the stored PowerNode and changes their local variable order.

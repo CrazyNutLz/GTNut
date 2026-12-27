@@ -7,16 +7,39 @@ import gregtech.api.graphs.PowerNodes;
 import gregtech.api.graphs.consumers.ConsumerNode;
 
 import java.util.ArrayList;
+import java.util.Iterator;
 
 /** Do not retain the network or a consumer across calls. */
 public final class EnergyTargets extends PowerNodes {
-    public static final int LIMIT = 2;
+    private static final int SMALL_MAX = 2;
 
     private EnergyTargets() {}
 
-    // The caller checked first voltage and a regular list of at most two consumers. Still
-    // finish the iterator before dispatch, including its structural checks.
+    // Once demand is known, reserve enough room for every remaining candidate.
+    private static long many(PowerNode node, ArrayList<ConsumerNode> sinks, long voltage, long amps) {
+        int remaining = sinks.size();
+        Iterator<ConsumerNode> iterator = sinks.iterator();
+        while (iterator.hasNext()) {
+            ConsumerNode first = iterator.next();
+            if (!first.needsEnergy()) {
+                remaining--;
+                continue;
+            }
+            Node[] targets = new Node[remaining];
+            targets[0] = first;
+            int n = 1;
+            while (iterator.hasNext()) {
+                ConsumerNode sink = iterator.next();
+                if (sink.needsEnergy()) targets[n++] = sink;
+            }
+            return PowerNodes.powerNode(node, null, new NodeList(targets), (int) voltage, (int) amps);
+        }
+        return 0;
+    }
+
+    // Finish the iterator before dispatch, including its structural checks.
     public static long send(PowerNode node, ArrayList<ConsumerNode> sinks, long voltage, long amps) {
+        if (sinks.size() > SMALL_MAX) return many(node, sinks, voltage, amps);
         ConsumerNode first = null, second = null;
         for (ConsumerNode sink : sinks) {
             if (sink.needsEnergy()) {
