@@ -136,6 +136,46 @@ public final class Differential {
         }
     }
 
+    // Relocate the terminal and its path together. Older node IDs take the
+    // ascending direction scan; a different instance with the same ID must
+    // also be left to the GT router.
+    private static void terminalChecks() {
+        int count = 0;
+        for (int side = 0; side < 6; ++side) {
+            for (int variant = 0; variant < 4; ++variant) {
+                Grid a = new Grid(false, 1), b = new Grid(true, 1);
+                for (Grid g : new Grid[]{a, b}) {
+                    g.root.mHadVoltage = true;
+                    if (side != 1) {
+                        g.root.mNeighbourNodes[side] = g.root.mNeighbourNodes[1];
+                        g.root.mNodePaths[side] = g.root.mNodePaths[1];
+                        g.root.locks[side] = g.root.locks[1];
+                        g.root.mNeighbourNodes[1] = null;
+                        g.root.mNodePaths[1] = null;
+                        g.root.locks[1] = null;
+                    }
+                    int id = (variant & 1) == 0 ? 1 : -1;
+                    Grid.Sink sink = g.new Sink(id);
+                    g.sinks.set(0, sink);
+                    g.all.set(0, sink);
+                    g.root.mNeighbourNodes[side] = (variant < 2 ? sink : g.new Sink(id));
+                }
+                for (int step = 0; step < 12; ++step) {
+                    a.sinks.get(0).need = b.sinks.get(0).need = step % 3 != 0;
+                    eq(a.transfer(SIDE, 32, 4), b.transfer(SIDE, 32, 4));
+                    a.equal(b);
+                    count++;
+                }
+                eq(8, a.sinks.get(0).calls);
+                eq(240L, a.sinks.get(0).received);
+            }
+        }
+        scenario(g -> g.sinks.get(0).onDemand = () -> g.all.set(1, g.sinks.get(0)), null);
+        scenario(g -> g.sinks.get(1).onDemand = () -> g.all.set(0, null), null);
+        scenario(g -> g.all.set(0, null), NullPointerException.class);
+        System.out.println("PASS " + count + " paired face, identity and reverse-number cases");
+    }
+
     private static void chainChecks() {
         TileEntity key = new TileEntity();
         for (int hops = 1; hops <= 8; ++hops) {
@@ -185,6 +225,7 @@ public final class Differential {
         unusual();
         inventory();
         chainChecks();
+        terminalChecks();
         LiveWires.test();
         FutureTask<Void> other = new FutureTask<>(() -> { selection(1337); unusual(); return null; });
         new Thread(other, "separate-fixtures").start();

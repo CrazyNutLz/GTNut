@@ -23,8 +23,10 @@ def tail(folder, log, cold):
         site = world / ("PERSONAL_DIM_" + str(n))
         end = data[-1, n]
         clock, steam, stored, eu, step, maximum, pending, made = end
-        require(clock == level_check.metadata(level_check.unpack(site / "level.dat"), items)[b"Data"][b"Time"],
-                "stale dimension clock")
+        # Bukkit getFullTime() reports DayTime. Region LastUpdate uses total Time.
+        # The previous-generation deltas are checked separately for both clocks.
+        level = level_check.metadata(level_check.unpack(site / "level.dat"), items)[b"Data"]
+        require(clock == level[b"DayTime"], "stale dimension clock")
         if cold:
             require(end[1:] == (7210, 3072, 2068, 0, 0, 0, 1), "incomplete hot recipe after restart")
             require(data[300, n][1:] == end[1:] == data[1500, n][1:], "continued output or consumption")
@@ -40,7 +42,7 @@ def tail(folder, log, cold):
         tiles = {}
         for cx, cz, c in chunks(site / "region" / "r.0.0.mca"):
             if cz == 0 and cx in (0, 1):
-                require(c[b"LastUpdate"] == clock, "stale stopped chunks")
+                require(c[b"LastUpdate"] == level[b"Time"], "stale stopped chunks")
                 for tile in c[b"TileEntities"]:
                     pos = tile[b"x"], tile[b"y"], tile[b"z"]
                     require(pos not in tiles, "duplicate tile")

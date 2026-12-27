@@ -18,6 +18,18 @@ def run(cwd, cp, cls, *params, options=()):
                     *map(str, params)], cwd=cwd, check=True)
 
 
+def remote_gate(args, jar):
+    deps = dependencies(args)
+    libs = args.kit.resolve() / "libraries"
+    with tempfile.TemporaryDirectory(dir=OUT) as folder:
+        tmp = Path(folder)
+        cp = [tmp, jar, deps["core"], *[next(libs.rglob(name + ".jar")) for name in
+              ("guava-17.0", "launchwrapper-1.12", "gson-2.14.0", "asm-9.9.1",
+               "commons-lang3-3.12.0", "jopt-simple-4.5")], deps["mc"]]
+        compile_java(tmp, [JAVA / "RemoteVersion.java"], cp, release=17)
+        run(tmp, cp, "RemoteVersion")
+
+
 def prepare(args, tmp, jar, overlay, layout, mode="both"):
     deps = dependencies(args)
     libs = args.kit.resolve() / "libraries"
@@ -54,6 +66,7 @@ if __name__ == "__main__":
     p.add_argument("--bench", type=int, default=0)
     args = p.parse_args()
     jar = build(args)
+    remote_gate(args, jar)
     for overlay in (["base", "17"] if args.layer == "both" else [args.layer]):
         for layout in (["plain", "sorted"] if args.layout == "both" else [args.layout]):
             with tempfile.TemporaryDirectory(dir=OUT) as folder:
