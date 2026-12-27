@@ -2,46 +2,46 @@ package io.github.crazynutlz.gtnut;
 
 import gnu.trove.list.array.TIntArrayList;
 
-/**
- * Private to GT's append / toArray sequence. The original caller never passes
- * this builder to a mod. Every returned array is still a fresh, mutable result.
- */
+/** Local builder for the monotonically increasing valid slots of a machine. */
 public final class SlotBuffer extends TIntArrayList {
     private static final long serialVersionUID = 1L;
     private static final int[] EMPTY = new int[0];
-    private int first, second, third, fourth;
+    private long slots;
 
     public SlotBuffer() {
         super(EMPTY, 0, true);
     }
 
     @Override public boolean add(int value) {
-        switch (_pos) {
-            case 0: first = value; break;
-            case 1: second = value; break;
-            case 2: third = value; break;
-            case 3: fourth = value; break;
-            case 4:
-                _data = new int[10];
-                copyPrefix(_data);
-                // fall through
-            default: return super.add(value);
+        if (value < 64) {
+            slots |= 1L << value;
+        } else {
+            if (_data == EMPTY) {
+                _pos = Long.bitCount(slots);
+                _data = new int[Math.max(16, _pos * 2)];
+                emit(_data, slots);
+            }
+            super.add(value);
         }
-        ++_pos;
         return true;
     }
 
-    private void copyPrefix(int[] dest) {
-        if (_pos > 0) dest[0] = first;
-        if (_pos > 1) dest[1] = second;
-        if (_pos > 2) dest[2] = third;
-        if (_pos > 3) dest[3] = fourth;
+    private static void emit(int[] dest, long bits) {
+        int pos = 0;
+        if ((bits & (bits + 1)) == 0) {
+            for (int i = 0, size = Long.bitCount(bits); i < size; i++) dest[i] = i;
+            return;
+        }
+        while (bits != 0) {
+            dest[pos++] = Long.numberOfTrailingZeros(bits);
+            bits &= bits - 1;
+        }
     }
 
     @Override public int[] toArray() {
-        if (_pos > 4) return super.toArray();
-        int[] result = new int[_pos];
-        copyPrefix(result);
+        if (_data != EMPTY) return super.toArray();
+        int[] result = new int[Long.bitCount(slots)];
+        emit(result, slots);
         return result;
     }
 }

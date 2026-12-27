@@ -6,48 +6,41 @@ import gregtech.api.graphs.PowerNode;
 import gregtech.api.graphs.PowerNodes;
 import gregtech.api.graphs.consumers.ConsumerNode;
 
-/** A short-lived selection, never a cache of energy demand or network membership. */
-public final class EnergyTargets {
-    public static final int LIMIT = 64;
-    private static final ThreadLocal<EnergyTargets> LOCAL = ThreadLocal.withInitial(EnergyTargets::new);
-    private final Node[] targets = new Node[LIMIT];
-    private boolean busy;
+/** Do not retain the network or a consumer across calls. */
+public final class EnergyTargets extends PowerNodes {
+    public static final int LIMIT = 2;
 
     private EnergyTargets() {}
 
-    // The caller has already run GT's side, connection, node and first-voltage checks.
+    // The caller checked first voltage and a regular list of at most two consumers. Still
+    // finish the iterator before dispatch, including its structural checks.
     public static long send(PowerNode node, long voltage, long amps) {
-        EnergyTargets lease = null;
-        Node[] selected = null;
-        int count = 0;
-        try {
-            // Do not interleave needsEnergy and injection. Even when the first consumer can
-            // take the entire packet, every remaining consumer must still see the old state.
-            for (ConsumerNode sink : node.mConsumers) {
-                if (!sink.needsEnergy()) continue;
-                if (selected == null) {
-                    EnergyTargets local = LOCAL.get();
-                    if (!local.busy) {
-                        lease = local;
-                        lease.busy = true;
-                        selected = lease.targets;
-                    } else {
-                        // Nested transfer. Its cursor must never see an outer selection.
-                        selected = new Node[LIMIT];
-                    }
-                }
-                selected[count] = sink;
-                ++count;
-            }
-            // An empty NodeList immediately returns zero. The original method narrows
-            // both arguments before dispatch. A null ends every partial list.
-            return selected == null ? 0L : PowerNodes.powerNode(node, null, new NodeList(selected),
-                    (int) voltage, (int) amps);
-        } finally {
-            if (lease != null) {
-                while (count > 0) lease.targets[--count] = null;
-                lease.busy = false;
+        ConsumerNode first = null, second = null;
+        for (ConsumerNode sink : node.mConsumers) {
+            if (sink.needsEnergy()) {
+                if (first == null) first = sink;
+                else second = sink;
             }
         }
+        if (first == null) return 0;
+        if (second == null) return one(node, first, (int) voltage, (int) amps);
+        return PowerNodes.powerNode(node, null, new NodeList(new Node[]{first, second}),
+                (int) voltage, (int) amps);
+    }
+
+    // Only take the terminal edge that the original router would have chosen first.
+    // processNodeInject handles the lock, both path losses, voltage, current and the
+    // actual GT/mod injection. A one-element list would then be exhausted.
+    private static long one(PowerNode node, ConsumerNode target, long voltage, long amps) {
+        int id = target.mNodeValue;
+        if (id > node.mNodeValue && id <= node.mHighestNodeValue) {
+            for (int face = 5; face >= 0; --face) {
+                Node next = node.mNeighbourNodes[face];
+                if (next == null || next.mNodeValue <= node.mNodeValue || next.mNodeValue > id) continue;
+                if (next == target) return processNodeInject(node, target, face, amps, voltage);
+                break;
+            }
+        }
+        return PowerNodes.powerNode(node, null, new NodeList(new Node[]{target}), voltage, amps);
     }
 }

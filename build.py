@@ -9,7 +9,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "build"
-VERSION = "1.0.0-dev.1"
+VERSION = "1.0.0-dev.4"
 PKG = "io/github/crazynutlz/gtnut"
 DEPS = {
     "gt": ("mods/gregtech-5.09.54.265.jar", "b969e11625a0298416a75b6e39703da795233edb71cb66f25fb9bbf654d75528"),
@@ -44,7 +44,7 @@ def dependencies(args):
 
 def compile_java(dest, sources, cp, release=8):
     subprocess.run(["javac", "-J-XX:ActiveProcessorCount=2", "-J-Xmx512m", "-encoding", "UTF-8",
-                    "-proc:none", "-g", "--release", str(release), "-classpath", os.pathsep.join(map(str, cp)),
+                    "-proc:none", "-Xlint:-options", "-g", "--release", str(release), "-classpath", os.pathsep.join(map(str, cp)),
                     "-d", str(dest), *map(str, sorted(sources))], check=True)
 
 

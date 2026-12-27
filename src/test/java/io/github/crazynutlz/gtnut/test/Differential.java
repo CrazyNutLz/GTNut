@@ -5,7 +5,6 @@ import gregtech.api.metatileentity.CommonMetaTileEntity;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraftforge.common.util.ForgeDirection;
 
-import java.lang.reflect.Field;
 import java.util.Arrays;
 import java.util.Random;
 import java.util.concurrent.FutureTask;
@@ -70,7 +69,7 @@ public final class Differential {
     }
 
     private static void scenario(Consumer<Grid> setup, Class<?> expected) {
-        Grid a = new Grid(false, 4), b = new Grid(true, 4);
+        Grid a = new Grid(false, 2), b = new Grid(true, 2);
         for (Grid grid : new Grid[]{a, b}) {
             grid.root.mHadVoltage = true;
             setup.accept(grid);
@@ -89,19 +88,31 @@ public final class Differential {
         eq(0, one.sinks.get(0).demands);
         eq(0L, one.transfer(SIDE, 32, 1));
         eq(1, one.sinks.get(0).demands);
+        for (boolean patched : new boolean[]{true, false}) {
+            Grid single = new Grid(patched, 1);
+            single.root.mHadVoltage = true;
+            single.sinks.get(0).onDemand = () -> {
+                single.sinks.get(0).onDemand = null;
+                eq(1L, single.transfer(SIDE, 32, 1));
+            };
+            eq(1L, single.transfer(SIDE, 128, 1));
+            eq(156L, single.sinks.get(0).received);
+            single.sinks.get(0).onDemand = single.all::clear;
+            eq(java.util.ConcurrentModificationException.class, outcome(single, SIDE, 32, 1));
+        }
         Grid special = new Grid(true, 2, true);
         special.root.mHadVoltage = true;
         eq(2L, special.transfer(SIDE, 32, 2));
-        scenario(g -> g.sinks.get(0).onInject = () -> g.sinks.get(3).need = false, null);
-        scenario(g -> g.sinks.get(1).onDemand = () -> g.sinks.get(3).need = false, null);
-        scenario(g -> g.sinks.get(2).onDemand = () -> { throw new IllegalStateException(); },
+        scenario(g -> g.sinks.get(0).onInject = () -> g.sinks.get(1).need = false, null);
+        scenario(g -> g.sinks.get(0).onDemand = () -> g.sinks.get(1).need = false, null);
+        scenario(g -> g.sinks.get(1).onDemand = () -> { throw new IllegalStateException(); },
                 IllegalStateException.class);
         scenario(g -> g.sinks.get(0).onInject = () -> { throw new IllegalArgumentException(); },
                 IllegalArgumentException.class);
         scenario(g -> g.sinks.get(1).onDemand = g.all::clear, java.util.ConcurrentModificationException.class);
         scenario(g -> g.sinks.get(0).onInject = g.all::clear, null);
-        scenario(g -> g.sinks.get(2).onDemand = () -> {
-            g.sinks.get(2).onDemand = null;
+        scenario(g -> g.sinks.get(1).onDemand = () -> {
+            g.sinks.get(1).onDemand = null;
             g.transfer(SIDE, 64, 2);
         }, null);
         scenario(g -> g.sinks.get(1).onInject = () -> {
@@ -119,14 +130,10 @@ public final class Differential {
                 eq("infinite loop in powering nodes", expected.getMessage().trim());
             }
         }
-        // Check the failure cases never leave a live GT reference in the buffer.
-        Class<?> cls = Class.forName("io.github.crazynutlz.gtnut.EnergyTargets");
-        Field local = cls.getDeclaredField("LOCAL"), busy = cls.getDeclaredField("busy");
-        Field targets = cls.getDeclaredField("targets");
-        for (Field f : new Field[]{local, busy, targets}) f.setAccessible(true);
-        Object state = ((ThreadLocal<?>) local.get(null)).get();
-        eq(false, busy.get(state));
-        for (Object x : (Object[]) targets.get(state)) eq(null, x);
+        // Neither references nor mutable cursors may outlive a call.
+        for (var f : io.github.crazynutlz.gtnut.EnergyTargets.class.getDeclaredFields()) {
+            if (!f.getType().isPrimitive()) throw new AssertionError("retained state");
+        }
     }
 
     private static void inventory() {
