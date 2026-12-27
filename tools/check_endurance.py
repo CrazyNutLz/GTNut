@@ -46,7 +46,25 @@ class Snapshot:
                 == [(3, 7639, 11305, 1), (5, 7639, 2816, 1)], "blast recipe outputs")
 
 
-def verify(folder, seed, log):
+def levels_after_install(seed, world, version):
+    import check_world
+    import level_check
+    # The core-only raw comparator expects the same mod set in every file.
+    # Validate the one allowed versioned change against the seed, then check
+    # all 512 active/previous records against the current authoritative lists.
+    require(version in (None, "1.0.0-rc.2"), "unknown test candidate")
+    check_world.all_levels(seed, seed, world, version, None)
+    worlds = [f"PERSONAL_DIM_{d}" for d in range(1100, 1356)]
+    levels = [world / d / name for d in worlds for name in ("level.dat", "level.dat_old")]
+    current = world / "level.dat"
+    level_check.compare(current, levels, current)
+    for name in worlds:
+        require((world / name / "uid.dat").read_bytes() == (seed / name / "uid.dat").read_bytes()
+                and (world / name / "personalspace_metadata.cfg").is_file(), "changed private dimension")
+    return len(levels)
+
+
+def verify(folder, seed, log, version=None):
     import ae_check
     import candidate_check
     import industry15_check
@@ -65,7 +83,7 @@ def verify(folder, seed, log):
     first = check_ae_budget.check(log, observe=True, endurance=True)
     world = folder / "World"
     require(not list(world.rglob("level.dat_new")), "unfinished level rotation")
-    levels = matrix_storage.metadata(seed / "World", world, None)
+    levels = levels_after_install(seed / "World", world, version)
     chunks = lines = 0
     for d in range(256):
         snapshot = Snapshot()
