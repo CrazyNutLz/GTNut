@@ -136,6 +136,29 @@ public final class Differential {
         }
     }
 
+    private static void chainChecks() {
+        TileEntity key = new TileEntity();
+        for (int hops = 1; hops <= 8; ++hops) {
+            for (int width : new int[]{1, 2, 3, 4}) {
+                Grid a = new Grid(false, width, false, hops), b = new Grid(true, width, false, hops);
+                for (int n = 0; n < 512; ++n) {
+                    for (Grid g : new Grid[]{a, b}) {
+                        for (int i = 0; i < width; i++) g.sinks.get(i).need = (n & (1 << i)) != 0;
+                        for (int i = 0; i < g.locks.size(); i++) {
+                            if (n % (g.locks.size() + 3) == i) g.locks.get(i).addTileEntity(key);
+                            else g.locks.get(i).removeTileEntity(key);
+                        }
+                        if (n % 113 == 0) g.root.mHadVoltage = false;
+                    }
+                    long volts = n % 8 == 0 ? 8192 : (n % 37);
+                    eq(a.transfer(SIDE, volts, 1 + n % 6), b.transfer(SIDE, volts, 1 + n % 6));
+                    a.equal(b);
+                }
+                if (a.sinks.get(0).received <= 0) throw new AssertionError("unexercised path");
+            }
+        }
+    }
+
     private static void inventory() {
         CommonMetaTileEntity a = new CommonMetaTileEntity(), b = new CommonMetaTileEntity();
         Random random = new Random(1252);
@@ -161,10 +184,11 @@ public final class Differential {
     public static void main(String[] args) throws Exception {
         unusual();
         inventory();
+        chainChecks();
         FutureTask<Void> other = new FutureTask<>(() -> { selection(1337); unusual(); return null; });
         new Thread(other, "separate-fixtures").start();
         selection(0x751aL);
         other.get();
-        System.out.println("PASS 33280 paired transfers, reentrancy, exceptions, selection cleanup, 20000 slot queries");
+        System.out.println("PASS 49664 paired transfers including 1-8 intermediate nodes, reentrancy, exceptions, selection cleanup, 20000 slot queries");
     }
 }

@@ -62,9 +62,13 @@ final class Grid {
     }
 
     Grid(boolean patched, int width, boolean subclass) {
+        this(patched, width, subclass, 0);
+    }
+
+    Grid(boolean patched, int width, boolean subclass, int hops) {
         this.patched = patched;
         all = subclass ? new ArrayList<ConsumerNode>() {} : new ArrayList<>();
-        root = create(width);
+        root = chain(width, hops);
         cable.base.node = root;
     }
 
@@ -73,6 +77,20 @@ final class Grid {
         path.loss = loss;
         paths.add(path);
         return path;
+    }
+
+    private PowerNode chain(int width, int hops) {
+        if (hops == 0) return create(width);
+        PowerNode start = new PowerNode(number++, new TileEntity(), all);
+        start.mSelfPath = path(1);
+        PowerNode next = chain(width, hops - 1);
+        int direction = (hops * 5) % 6;
+        start.mNeighbourNodes[direction] = next;
+        start.mNodePaths[direction] = path(0);
+        start.locks[direction] = new Lock();
+        locks.add(start.locks[direction]);
+        start.mHighestNodeValue = next.mHighestNodeValue;
+        return start;
     }
 
     private PowerNode create(int size) {

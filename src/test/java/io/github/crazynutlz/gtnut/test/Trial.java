@@ -20,20 +20,24 @@ public final class Trial {
     final MTECable[] cables;
 
     Trial(boolean slots, int size, int active) {
+        this(slots, size, active, false);
+    }
+
+    Trial(boolean slots, int size, int active, boolean mixed) {
         width = size;
         duty = active;
-        name = slots ? "slots" + width : "power" + width + "x" + active;
+        name = mixed ? (slots ? "sparseSlots" : "via" + width + "x" + active) : slots ? "slots" + width : "power" + width + "x" + active;
         steps = slots ? (width > 20 ? 40000 : 250000) : Math.max(30000, 1800000 / (width + 3));
         cables = slots ? null : new MTECable[128];
         machines = slots ? new CommonMetaTileEntity[128] : null;
         for (int i = 0; i < 128; ++i) {
             if (slots) {
                 CommonMetaTileEntity m = machines[i] = new CommonMetaTileEntity();
-                m.base.cover.mask = -1;
-                m.valid = -1;
-                m.inventory = size;
+                m.base.cover.mask = mixed ? (i * 71316953) : -1;
+                m.valid = mixed ? (0x4befcadfe78ca689L * i) : -1;
+                m.inventory = mixed ? new int[]{0, 1, 4, 4, 5, 9, 26, 133}[i % 8] : size;
             } else {
-                Grid g = new Grid(false, size);
+                Grid g = new Grid(false, size, false, mixed ? 1 : 0);
                 g.observe = false;
                 g.root.mHadVoltage = true;
                 for (int j = 0; j < size; j++) g.sinks.get(j).need = (i + j * 3) % 8 < active;
@@ -97,8 +101,21 @@ public final class Trial {
     public static void main(String[] args) {
         int first = Integer.parseInt(args[0]);
         if (!MX.isThreadAllocatedMemoryEnabled()) throw new AssertionError();
+        // Let both branch profiles see indirect and direct calls before timing.
+        for (Trial t : new Trial[]{new Trial(false, 1, 1), new Trial(false, 1, 1, true),
+                new Trial(false, 4, 3), new Trial(false, 2, 8)}) {
+            for (int i = 0; i < 12; i++) sink = t.loop((i & 1) == 0);
+        }
         for (int[] spec : new int[][]{{1,1}, {1,0}, {1,8}, {2,1}, {2,8}, {4,3}, {16,1}, {16,8},
                 {32,0}, {64,3}, {65,4}}) new Trial(false, spec[0], spec[1]).test(first);
-        for (int n : new int[]{0,1,3,4,5,9,26,128}) new Trial(true, n, 0).test(first);
+        for (int size : new int[]{1, 2}) for (int active : new int[]{1, 8})
+            new Trial(false, size, active, true).test(first);
+        for (Trial t : new Trial[]{new Trial(true, 9, 0, true), new Trial(true, 0, 0), new Trial(true, 4, 0)}) {
+            for (int i = 0; i < 14; i++) sink = t.loop((i & 1) == 0);
+        }
+        int[] order = {0, 1, 3, 4, 5, 9, 26, 128};
+        for (int i = 0; i < order.length; ++i)
+            new Trial(true, order[(i + first * 3) % order.length], 0).test(first);
+        new Trial(true, 9, 0, true).test(first);
     }
 }
