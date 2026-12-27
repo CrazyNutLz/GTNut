@@ -106,6 +106,9 @@ final class RecipeProjection implements Opcodes {
                         enter.add(new FrameNode(F_NEW, 3, new Object[]{path, "[Lnet/minecraft/item/ItemStack;",
                                 "[Lnet/minecraftforge/fluids/FluidStack;"}, 0, new Object[0]));
                         m.instructions.insert(enter);
+                        // The test-only null-tree delegate pushes this plus both arrays.
+                        // Disabled modes do not run the Mixin writer that recomputes maxima.
+                        m.maxStack = Math.max(m.maxStack, 3);
                         m.access = ACC_PUBLIC;
                     }
                     if (!m.name.startsWith("lambda$matchRecipeStream")
