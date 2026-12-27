@@ -56,7 +56,6 @@ public final class Compatibility {
         disableIfPresent(config, effective, "power", "gtnut-disable-power.flag");
         disableIfPresent(config, effective, "slots", "gtnut-disable-slots.flag");
         disableIfPresent(config, effective, "demand", "gtnut-disable-demand.flag");
-        disableIfPresent(config, effective, "faces", "gtnut-disable-faces.flag");
         return effective;
     }
 
@@ -79,7 +78,6 @@ public final class Compatibility {
             result.add("CableMixin");
             if (enabled(settings, "demand")) result.add("DemandMixin");
         }
-        if (enabled(settings, "faces")) result.add("FacesMixin");
         if (enabled(settings, "slots")) result.add("MachineSlotsMixin");
         return result;
     }

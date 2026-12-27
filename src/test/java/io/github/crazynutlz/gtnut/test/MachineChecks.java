@@ -1,6 +1,5 @@
 package io.github.crazynutlz.gtnut.test;
 
-import gregtech.api.covers.CoverRegistry;
 import gregtech.api.enums.GTValues;
 import gregtech.api.graphs.consumers.NodeGTBaseMetaTile;
 import gregtech.api.metatileentity.BaseMetaTileEntity;
@@ -8,17 +7,14 @@ import gregtech.api.metatileentity.MetaTileEntity;
 import gregtech.api.metatileentity.implementations.MTEBasicMachineWithRecipe;
 import gregtech.api.metatileentity.implementations.MTEHatchEnergy;
 import gregtech.api.metatileentity.implementations.MTETieredMachineBlock;
-import gregtech.common.covers.Cover;
 import gregtech.common.tileentities.generators.MTESteamTurbine;
 import io.github.crazynutlz.gtnut.EnergyTargets;
 import io.github.crazynutlz.gtnut.LiveDemand;
 import net.minecraftforge.common.util.ForgeDirection;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Random;
 
 public final class MachineChecks {
-    private static final ForgeDirection[] DIR = ForgeDirection.values();
     private static final long[] LIMITS = {Long.MIN_VALUE, -1, 0, 1, 2, 3, 1000, Integer.MAX_VALUE, Long.MAX_VALUE};
     private static final int[] POWER = {Integer.MIN_VALUE, -32, -1, 0, 4, 16, 17, 32, 512, Integer.MAX_VALUE};
 
@@ -39,22 +35,6 @@ public final class MachineChecks {
         @Override public ForgeDirection getFrontFacing() { ++calls; return ForgeDirection.EAST; }
     }
 
-    static final class Watch extends Cover {
-        final BaseMetaTileEntity host;
-        long order;
-        Watch(BaseMetaTileEntity host) { this.host = host; }
-        @Override public boolean letsEnergyIn() {
-            order = order * 3 + 1;
-            host.mFacing = ForgeDirection.NORTH;
-            return (order & 1) == 0;
-        }
-        @Override public boolean letsEnergyOut() {
-            order = order * 3 + 2;
-            host.covers[5] = CoverRegistry.NO_COVER;
-            return (order & 1) == 0;
-        }
-    }
-
     private static MTETieredMachineBlock kind(int id) {
         return switch (id) {
             case 0 -> new MTEBasicMachineWithRecipe();
@@ -71,46 +51,6 @@ public final class MachineChecks {
         b.mFacing = ForgeDirection.SOUTH;
     }
 
-    private static void faces(Random r) {
-        int count = 0;
-        for (int type = 0; type < 4; type++) for (int state = 0; state < 32; state++) {
-            int id = type;
-            BaseMetaTileEntity a = (state & 8) != 0 ? new OtherBase() : new BaseMetaTileEntity();
-            BaseMetaTileEntity b = (state & 8) != 0 ? new OtherBase() : new BaseMetaTileEntity();
-            init(a, kind(id));
-            init(b, kind(id));
-            if ((state & 16) != 0) {
-                a.mMetaTileEntity.mBaseMetaTileEntity = new BaseMetaTileEntity();
-                b.mMetaTileEntity.mBaseMetaTileEntity = new BaseMetaTileEntity();
-            }
-            a.mReleaseEnergy = b.mReleaseEnergy = (state & 1) != 0;
-            a.removed = b.removed = (state & 2) != 0;
-            a.usable = b.usable = (state & 4) == 0;
-            Watch x = new Watch(a), y = new Watch(b);
-            for (int mask = 0; mask < 64; mask++) for (ForgeDirection f : DIR) {
-                a.mFacing = b.mFacing = f;
-                if (a.mMetaTileEntity instanceof MTEBasicMachineWithRecipe machine) {
-                    machine.mMainFacing = ((MTEBasicMachineWithRecipe) b.mMetaTileEntity).mMainFacing =
-                            DIR[r.nextInt(DIR.length)];
-                }
-                for (int i = 0; i < 6; ++i) {
-                    a.covers[i] = (mask & 1 << i) == 0 ? CoverRegistry.NO_COVER : x;
-                    b.covers[i] = (mask & 1 << i) == 0 ? CoverRegistry.NO_COVER : y;
-                    a.mActiveEUInputs[i] = b.mActiveEUInputs[i] = r.nextBoolean();
-                    a.mActiveEUOutputs[i] = b.mActiveEUOutputs[i] = r.nextBoolean();
-                }
-                a.originalupdateActiveEUIOFaces();
-                b.updateActiveEUIOFaces();
-                assert Arrays.equals(a.mActiveEUInputs, b.mActiveEUInputs) && Arrays.equals(a.mActiveEUOutputs, b.mActiveEUOutputs);
-                assert x.order == y.order && a.mFacing == b.mFacing;
-                if (a instanceof OtherBase o) assert o.calls == ((OtherBase) b).calls;
-                if (a.mMetaTileEntity instanceof Custom c) assert c.order == ((Custom) b.mMetaTileEntity).order;
-                count++;
-            }
-        }
-        System.out.println("PASS " + count + " paired EU face refreshes, all cover masks, callbacks, releases and swaps");
-    }
-
     private static boolean query(NodeGTBaseMetaTile node, boolean after) {
         try { return after ? EnergyTargets.wants(node) : node.needsEnergy(); }
         catch (ArithmeticException expected) {
@@ -121,7 +61,6 @@ public final class MachineChecks {
 
     public static void main(String[] args) {
         Random r = new Random(0x450beef);
-        faces(r);
         int count = 0;
         for (int mode = 0; mode < 2; ++mode) {
             BaseMetaTileEntity a = mode == 0 ? new BaseMetaTileEntity() : new OtherBase();

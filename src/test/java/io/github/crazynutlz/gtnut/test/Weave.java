@@ -39,8 +39,7 @@ public final class Weave {
             String mode = System.getProperty("trial.mode", "both");
             boolean expected = mode.equals("both") ||
                     (name.equals(Projection.MACHINE) ? mode.equals("slots")
-                            : name.equals(Projection.CABLE) ? mode.equals("power")
-                            : mode.equals("power") || mode.equals("faces"));
+                            : mode.equals("power"));
             if (expected == (after == null || Arrays.equals(before, after)))
                 throw new AssertionError("unexpected transformation in mode " + mode + ": " + name);
             if (expected) Files.write(file, after);

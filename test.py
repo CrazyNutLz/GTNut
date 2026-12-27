@@ -47,7 +47,7 @@ def prepare(args, tmp, jar, overlay, layout, mode="both"):
     run(tmp, cp, "Projection", deps["gt"], tmp, overlay, layout)
     spec = json.loads((ROOT / "src/main/resources/mixins.gtnut.json").read_text("utf8"))
     spec["mixins"] = [name for key, name in (("power", "CableMixin"), ("power", "DemandMixin"),
-                                ("faces", "FacesMixin"), ("slots", "MachineSlotsMixin"))
+                                ("slots", "MachineSlotsMixin"))
                       if mode in (key, "both")]
     (tmp / "mixins.gtnut.test.json").write_text(json.dumps(spec), "utf8")
     # Stand in for the two early FML integrations absent from this no-world fixture.
@@ -63,7 +63,7 @@ if __name__ == "__main__":
     p = parser()
     p.add_argument("--layer", choices=["base", "17", "both"], default="both")
     p.add_argument("--layout", choices=["plain", "sorted", "both"], default="both")
-    p.add_argument("--mode", choices=["power", "slots", "faces", "both", "off"], default="both")
+    p.add_argument("--mode", choices=["power", "slots", "both", "off"], default="both")
     p.add_argument("--bench", type=int, default=0)
     args = p.parse_args()
     jar = build(args)
