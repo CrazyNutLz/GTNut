@@ -69,7 +69,7 @@ if __name__ == "__main__":
     p = parser()
     p.add_argument("--layer", choices=["base", "17", "both"], default="both")
     p.add_argument("--layout", choices=["plain", "sorted", "both"], default="both")
-    p.add_argument("--mode", choices=["power", "slots", "both", "off", "recipes", "order", "full"], default="both")
+    p.add_argument("--mode", choices=["power", "slots", "both", "off", "recipes", "order", "full"], default="full")
     p.add_argument("--bench", type=int, default=0)
     args = p.parse_args()
     jar = build(args)

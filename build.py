@@ -81,7 +81,7 @@ def build(args):
         compile_java(classes, (main / "java").rglob("*.java"), [api, *paths.values()])
         # Do not declare ModSide. JarJar 0.3.7 reads a non-public FML field
         # on this server when that manifest attribute is present. GTNut checks
-        # the side via the public API before selecting either mixin.
+        # the side via the public API before selecting mixins.
         content = {"META-INF/MANIFEST.MF": (
             "Manifest-Version: 1.0\r\nImplementation-Title: GTNut\r\nImplementation-Version: " +
             VERSION + "\r\n\r\n").encode("ascii")}

@@ -56,6 +56,8 @@ public final class Compatibility {
         disableIfPresent(config, effective, "power", "gtnut-disable-power.flag");
         disableIfPresent(config, effective, "slots", "gtnut-disable-slots.flag");
         disableIfPresent(config, effective, "demand", "gtnut-disable-demand.flag");
+        disableIfPresent(config, effective, "recipes", "gtnut-disable-recipes.flag");
+        disableIfPresent(config, effective, "order", "gtnut-disable-order.flag");
         return effective;
     }
 
@@ -79,11 +81,13 @@ public final class Compatibility {
             if (enabled(settings, "demand")) result.add("DemandMixin");
         }
         if (enabled(settings, "slots")) result.add("MachineSlotsMixin");
-        if ("true".equals(settings.getProperty("gtnut.experimental.recipes"))) {
+        // The continuation after a memo miss preserves the evaluated order
+        // of the Java 21 stream pipeline used by the verified server.
+        if (enabled(settings, "recipes") && "21".equals(System.getProperty("java.specification.version"))) {
             result.add("RecipeBackendMixin");
             result.add("RecipeQueryMixin");
         }
-        if ("true".equals(settings.getProperty("gtnut.experimental.order"))) {
+        if (enabled(settings, "order")) {
             result.add("IngredientMixin");
             result.add("LookupBranchMixin");
             result.add("LookupFrameMixin");
