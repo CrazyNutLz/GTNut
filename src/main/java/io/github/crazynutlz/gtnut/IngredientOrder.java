@@ -43,7 +43,10 @@ public final class IngredientOrder extends ArrayList<GTRecipeLookupIngredient> {
             int x = a == null ? -1 : find(values, table, a);
             if (x == from) return from;
             int y = b == null ? -1 : find(values, table, b);
-            return Math.min(x < from ? end : x, y < from ? end : y);
+            int next = Math.min(x < from ? end : x, y < from ? end : y);
+            Meter sample = Meter.current(Meter.ORDER);
+            if (sample != null && sample != Meter.ORIGINAL && next > from) sample.saved(next - from);
+            return next;
         }
     }
 
@@ -78,8 +81,14 @@ public final class IngredientOrder extends ArrayList<GTRecipeLookupIngredient> {
     }
 
     @Override public boolean contains(Object value) {
+        Meter sample = Meter.current(Meter.ORDER);
+        if (sample == Meter.ORIGINAL) sample = null;
+        if (sample != null) sample.attempt();
         if (positions == null || !builtIn(value)) return super.contains(value);
-        return find(this, positions, value) >= 0;
+        long start = sample == null ? 0 : sample.hit(Meter.ORDER);
+        boolean present = find(this, positions, value) >= 0;
+        if (start != 0) sample.finish(start);
+        return present;
     }
 
     @Override public boolean add(GTRecipeLookupIngredient value) {

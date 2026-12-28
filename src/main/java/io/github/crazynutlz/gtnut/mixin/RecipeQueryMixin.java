@@ -1,5 +1,7 @@
 package io.github.crazynutlz.gtnut.mixin;
 
+import io.github.crazynutlz.gtnut.Meter;
+
 import gregtech.api.enums.GTValues;
 import gregtech.api.recipe.RecipeMap;
 import gregtech.api.recipe.RecipeMapBackend;
@@ -31,10 +33,14 @@ public abstract class RecipeQueryMixin implements RecipeStep.Request {
     @Inject(method = "find()Lgregtech/api/util/GTRecipe;", at = @At("HEAD"),
             require = 1, allow = 1, cancellable = true, remap = false)
     private void gtnut$find(CallbackInfoReturnable<GTRecipe> result) {
+        Meter sample = Meter.current(Meter.RECIPES);
+        if (sample == Meter.ORIGINAL) return;
+        if (sample != null) sample.attempt();
         if (notUnificated || forCollisionCheck || cachedRecipe == null) return;
         RecipeMapBackend backend = recipeMap.getBackend();
         if (!(backend instanceof RecipeStep)
                 || backend.getClass() != RecipeMapBackend.class && backend.getClass() != FurnaceBackend.class) return;
+        long start = sample == null ? 0 : sample.hit(Meter.RECIPES);
         if (items == null) items = GTValues.emptyItemStackArray;
         if (fluids == null) fluids = GTValues.emptyFluidStackArray;
         RecipeStep step = (RecipeStep) backend;
@@ -42,6 +48,8 @@ public abstract class RecipeQueryMixin implements RecipeStep.Request {
         // GT's peek reads the query fields at the point of acceptance, even
         // when the predicate changed those fields or ran a nested query.
         if (hit != null && caching) step.gtnut$cache(items, fluids, hit);
+        if (start != 0) sample.finish(start);
+        if (sample != null && hit != null) sample.saved(1);
         result.setReturnValue(hit);
     }
 

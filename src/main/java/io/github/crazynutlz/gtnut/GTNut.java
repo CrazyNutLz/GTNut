@@ -20,6 +20,7 @@ public final class GTNut implements ILateMixinLoader {
     }
 
     @Override public List<String> getMixins(Set<String> mods) {
+        Statistics.enabled = 0;
         try {
             if (FMLLaunchHandler.side() != Side.SERVER || !mods.contains("gregtech")) return off("side or target");
             Properties settings = Compatibility.switches(Loader.instance().getConfigDir(), System.getProperties());
@@ -32,6 +33,7 @@ public final class GTNut implements ILateMixinLoader {
             System.out.println("[GTNut] " + GTNutMod.VERSION + " GT=" + mod.getVersion()
                     + " knownGT=" + Compatibility.GT.equals(gt) + " knownLoader=" + Compatibility.UNI.equals(uni)
                     + " selected=" + mixins);
+            Statistics.configure(mixins, settings);
             return mixins;
         } catch (Exception | LinkageError e) {
             return off("discovery failed " + e.getClass().getSimpleName());

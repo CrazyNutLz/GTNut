@@ -46,7 +46,8 @@ def package(out, digest):
     # Java 8 emits the synthetic access marker for View's private constructor.
     accepted = {"Compatibility", "EnergyTargets", "GTNut", "GTNutMod", "IngredientOrder",
                 "IngredientOrder$1", "IngredientOrder$Branch", "IngredientOrder$Frame",
-                "IngredientOrder$View", "LiveDemand", "RecipeStep", "RecipeStep$Request", "SlotBuffer"}
+                "IngredientOrder$View", "LiveDemand", "RecipeStep", "RecipeStep$Request", "SlotBuffer",
+                "Meter", "Meter$Window", "Statistics", "StatsLog"}
     accepted.update("mixin/" + x + "Mixin" for x in (
         "Cable", "Demand", "Ingredient", "LookupBranch", "LookupFrame", "LookupIterator",
         "MachineSlots", "RecipeBackend", "RecipeQuery"))
@@ -65,7 +66,8 @@ def package(out, digest):
     for name in ("check_delta", "review_update"):
         text = (ROOT / "tools" / (name + ".py")).read_text("utf-8")
         pkg["检查工具/" + name + ".py"] = text.replace("@ARCHIVE@", f.name).replace("@SHA256@", digest).encode()
-    for name in ("试运行说明", "验证报告", "更新兼容"):
+    pkg["检查工具/report_stats.py"] = (ROOT / "tools/report_stats.py").read_bytes()
+    for name in ("试运行说明", "验证报告", "更新兼容", "性能统计"):
         pkg[name + ".md"] = (ROOT / "docs" / (name + ".md")).read_bytes()
     pkg["BUILD.txt"] = (f.name + "\nGit " + revision + "\nSHA-256 " + digest + "\n").encode()
     pkg["SHA256SUMS.txt"] = checksums(pkg)

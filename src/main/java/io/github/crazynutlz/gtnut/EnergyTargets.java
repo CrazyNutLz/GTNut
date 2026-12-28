@@ -17,9 +17,12 @@ public final class EnergyTargets extends PowerNodes {
     private EnergyTargets() {}
 
     public static boolean wants(ConsumerNode sink) {
+        Meter sample = Meter.current(Meter.DEMAND);
+        if (sample == Meter.ORIGINAL) return sink.needsEnergy();
+        if (sample != null) sample.attempt();
         // Generic consumers may be stateful, even during the demand pass.
         if (sink.getClass() == NodeGTBaseMetaTile.class && sink.mTileEntity instanceof LiveDemand) {
-            return ((LiveDemand) sink.mTileEntity).gtnut$needsEnergy();
+            return ((LiveDemand) sink.mTileEntity).gtnut$needsEnergy(sample);
         }
         return sink.needsEnergy();
     }
@@ -43,6 +46,12 @@ public final class EnergyTargets extends PowerNodes {
             }
             return PowerNodes.powerNode(node, null, new NodeList(targets), (int) voltage, (int) amps);
         }
+        return noArray();
+    }
+
+    private static long noArray() {
+        Meter sample = Meter.current(Meter.POWER);
+        if (sample != null && sample != Meter.ORIGINAL) sample.saved(1);
         return 0;
     }
 
@@ -56,7 +65,7 @@ public final class EnergyTargets extends PowerNodes {
                 else second = sink;
             }
         }
-        if (first == null) return 0;
+        if (first == null) return noArray();
         if (second == null) return one(node, first, (int) voltage, (int) amps);
         return PowerNodes.powerNode(node, null, new NodeList(new Node[]{first, second}),
                 (int) voltage, (int) amps);
@@ -71,7 +80,10 @@ public final class EnergyTargets extends PowerNodes {
             for (int face = 5; face >= 0; --face) {
                 Node next = node.mNeighbourNodes[face];
                 if (next == null || next.mNodeValue <= node.mNodeValue || next.mNodeValue > id) continue;
-                if (next == target) return processNodeInject(node, target, face, amps, voltage);
+                if (next == target) {
+                    noArray();
+                    return processNodeInject(node, target, face, amps, voltage);
+                }
                 break;
             }
         }

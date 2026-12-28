@@ -58,6 +58,10 @@ public final class Compatibility {
         disableIfPresent(config, effective, "demand", "gtnut-disable-demand.flag");
         disableIfPresent(config, effective, "recipes", "gtnut-disable-recipes.flag");
         disableIfPresent(config, effective, "order", "gtnut-disable-order.flag");
+        disableIfPresent(config, effective, "stats", "gtnut-disable-stats.flag");
+        if (Files.isRegularFile(config.resolve("gtnut-compare.flag"), LinkOption.NOFOLLOW_LINKS)) {
+            effective.setProperty("gtnut.compare", "true");
+        }
         return effective;
     }
 

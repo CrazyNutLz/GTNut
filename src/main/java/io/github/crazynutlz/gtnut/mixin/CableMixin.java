@@ -1,5 +1,7 @@
 package io.github.crazynutlz.gtnut.mixin;
 
+import io.github.crazynutlz.gtnut.Meter;
+
 import gregtech.api.graphs.PowerNode;
 import gregtech.api.graphs.consumers.ConsumerNode;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -23,10 +25,16 @@ public abstract class CableMixin {
     private void gtnut$select(ForgeDirection side, long voltage, long amps, HashSet<?> visited,
                              CallbackInfoReturnable<Long> result, @Local PowerNode node) {
         // Initial voltage and custom list implementations belong to GT.
+        Meter sample = Meter.current(Meter.POWER);
+        if (sample == Meter.ORIGINAL) return;
+        if (sample != null) sample.attempt();
         if (!node.mHadVoltage) return;
         ArrayList<ConsumerNode> sinks = node.mConsumers;
         if (sinks != null && sinks.getClass() == ArrayList.class) {
-            result.setReturnValue(EnergyTargets.send(node, sinks, voltage, amps));
+            long start = sample == null ? 0 : sample.hit(Meter.POWER);
+            long sent = EnergyTargets.send(node, sinks, voltage, amps);
+            if (start != 0) sample.finish(start);
+            result.setReturnValue(sent);
         }
     }
 }

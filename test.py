@@ -14,7 +14,7 @@ PREFIX = "io.github.crazynutlz.gtnut.test."
 
 def run(cwd, cp, cls, *params, options=()):
     subprocess.run(["java", "-XX:ActiveProcessorCount=2", "-Xmx512m", "-ea", *options, "-cp",
-                    os.pathsep.join(map(str, cp)), (PREFIX + cls if cls != "CompatibilityTest" else PREFIX.replace(".test.", ".") + cls),
+                    os.pathsep.join(map(str, cp)), (PREFIX + cls if cls not in ("CompatibilityTest", "StatisticsTest") else PREFIX.replace(".test.", ".") + cls),
                     *map(str, params)], cwd=cwd, check=True)
 
 
@@ -93,5 +93,10 @@ if __name__ == "__main__":
                 run(tmp, cp, "CompatibilityTest", dependencies(args)["gt"])
                 run(tmp, cp, "Differential")
                 run(tmp, cp, "MachineChecks", str(args.mode in ("power", "both", "full")).lower())
+                if args.mode == "full" and overlay == "17" and layout == "sorted":
+                    compile_java(tmp, [JAVA / "../StatisticsTest.java"], cp, release=17)
+                    run(tmp, cp, "StatisticsTest")
+                    for feature in (-1, 0, 1, 2, 3, 4, 5):
+                        run(tmp, cp, "StatisticsTest", feature)
                 for i in range(args.bench):
                     run(tmp, cp, "Trial", i, options=("-Xms256m",))
