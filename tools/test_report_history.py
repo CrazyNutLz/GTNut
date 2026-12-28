@@ -52,14 +52,19 @@ def test():
             return [d.get(k, 0) for k in STALL]
         tail = event("end")
         tail[:4] = [a+291000, a+50000, 4801, 4801]
-        write(core/"stalls-0.csv", STALL, event("ready"), event("stack"), event("end"), tail)
+        moving = event("stack")
+        moving[5:8] = [423067500, "-", -1]
+        moving[-1] = "gregtech.api.util.GTChunkAssociatedData#save:5|java.util.concurrent.CompletableFuture#get:12"
+        fixed = event("stack")
+        fixed[-1] = moving[-1]
+        write(core/"stalls-0.csv", STALL, event("ready"), fixed, moving, event("end"), tail)
         result = collect(root)
         groups, unmatched, missing = result
         assert len(groups) == 2 and unmatched == {"samples": 1} and missing == 0
         first = summarize(groups[a+48000])
         assert abs(first["ordinary"] - 15) < 1e-6 and first["save_mean"] == 500
         assert first["gaps"] == 1 and first["stacks"] == {"GT/输电": 1} and first["stalls"] == {"save": 1}
-        assert first["modules"] == {"power": 1}
+        assert first["modules"] == {"power": 1} and first["moving"] == 1
         assert [r["id"] for r in groups[a+48000]["tail"]] == ["4801"]
         assert summarize(groups[b+49000])["stacks"] == {"AE": 1}
         stream = io.StringIO()
@@ -71,6 +76,16 @@ def test():
         assert len(subset) == 1 and not subset[a+48000]["samples"]
         assert not subset[a+48000]["tail"]
         assert abs(summarize(subset[a+48000])["ordinary"] - 20) < 1e-6
+        assert "跨阶段 1 条" in text and "累计机会 3" in text and "GTChunkAssociatedData" not in text
+        assert first["stall_paths"] == {"GT 区块附加数据": 1, "等候异步结果": 1}
+        write(mod/"runs-v1.csv", RUN, boot)
+        reject(root)
+        write(mod/"runs-v1.csv", RUN, ["1.0.0-rc.5", b, b+48000, "history", 31, 1200, "true", "true", 10])
+        for bad in (["end", 423067500, "-", -1], ["stack", 423067500, "-", 0],
+                    ["stack", 423067500, "unknown", -1]):
+            write(core/"stalls-0.csv", STALL, moving[:4] + bad + moving[8:])
+            reject(root)
+        write(core/"stalls-0.csv", STALL, event("ready"), event("stack"), moving, event("end"), tail)
         write(mod/"runs-v1.csv", RUN)
         assert any(g["mark"] is None for g in collect(root)[0].values())
         write(mod/"runs-v1.csv", RUN, [boot[0], a+100, a+48100, *boot[3:]])

@@ -63,6 +63,8 @@ def runs(root):
                 and 0 < r["jvmStartMs"] <= r["sessionMs"]):
             raise ValueError("invalid GTNut session")
         result.append(r)
+    if len({r["sessionMs"] for r in result}) != len(result):
+        raise ValueError("duplicate GTNut session")
     return result
 
 
@@ -173,7 +175,10 @@ def collect(root, skip=0, through=None):
         for raw in rows(core, [f"{name}-{i}.csv" for i in range(volumes)], header, limit):
             if raw.get("kind") == "ready":
                 continue
-            if raw["phase"] not in PHASES or raw.get("kind", "end") not in ("end", "stack"):
+            # StallWatch.capture clears both fields when the phase changes while reading the stack.
+            # This stack is valid evidence of a stall but cannot be assigned to a phase.
+            moving = raw.get("kind") == "stack" and raw["phase"] == "-" and raw["phaseNs"] == "-1"
+            if (raw["phase"] not in PHASES and not moving) or raw.get("kind", "end") not in ("end", "stack"):
                 raise ValueError("invalid observer phase or kind")
             run, epoch, serial, elapsed = (int(raw[s]) for s in ("runMs", "epochMs", "id", "elapsedNs"))
             if not (0 < run <= epoch and serial > 0 and elapsed >= 0):
@@ -218,6 +223,30 @@ def collect(root, skip=0, through=None):
     return selected, +unmatched, len(set(marker) - groups.keys())
 
 
+def stall_paths(stacks):
+    # Count each id once per known path, even for stalls with multiple stack captures.
+    # Never include an arbitrary class, handler or frame in the output.
+    paths = defaultdict(set)
+    for row in stacks:
+        if row["kind"] != "stack":
+            continue
+        frames = row["frames"]
+        for name, keys in (
+            ("GT 区块附加数据", ("gregtech.api.util.GTChunkAssociatedData#",)),
+            ("注册表", ("net.minecraft.util.NutRegistryLayout#", "io.github.crucible.nut.RegistryBatch")),
+            ("Multipart 调度保存", ("codechicken.multipart.TickScheduler$WorldTickScheduler#save:",)),
+            ("文件访问", ("java.io.FileInputStream#", "java.io.FileOutputStream#", "java.io.WinNTFileSystem#")),
+            ("压缩", ("java.util.zip.Deflater#", "java.util.zip.DeflaterOutputStream#")),
+            ("等候异步结果", ("java.util.concurrent.CompletableFuture#get:", "java.util.concurrent.FutureTask#get:")),
+            ("GT 机器", ("BaseMetaTileEntity#updateEntity:",)),
+            ("GT 输电", ("MTECable#transferElectricity:",)),
+            ("AE", ("appeng.",))
+        ):
+            if any(k in frames for k in keys):
+                paths[name].add(int(row["id"]))
+    return Counter({k: len(v) for k, v in paths.items()})
+
+
 def summarize(group):
     ticks = group["ticks"]
     n = sum(r["ticks"] for r in ticks)
@@ -231,6 +260,8 @@ def summarize(group):
     return dict(n=n, save=save, mean=elapsed/n, ordinary=ordinary, save_mean=saved/save if save else None,
                 tps=1000 * sum(r["intervals"] for r in ticks) / sum(r["spanMs"] for r in ticks),
                 gaps=gaps, stalls=Counter(r["phase"] for r in stalls),
+                stall_paths=stall_paths(group["stalls"]),
+                moving=sum(r["kind"] == "stack" and r["phase"] == "-" for r in group["stalls"]),
                 stacks=Counter(category(r["frames"]) for r in samples),
                 modules=Counter(k for r in samples for k in module_frames(r["frames"])),
                 gt_paths=Counter(k for r in samples for k, text in (
@@ -270,10 +301,18 @@ def report(result):
             return "、".join(f"{k} {v}" for k, v in items.most_common()) or "无数据"
         print(f"完成的慢刻按最慢阶段分组 {counts(s['stalls'])}，上报丢失 {s['stall_drops']}，"
               f"写出/采样失败 {s['stall_write_errors']}/{s['stall_sample_errors']}")
+        if s["stall_paths"]:
+            print(f"慢刻栈含指定路径的刻数（可重叠）{counts(s['stall_paths'])}")
+        if s["moving"]:
+            print(f"慢刻抓栈时跨阶段 {s['moving']} 条，保留记录，不指定阶段")
         print(f"普通世界和 Forge END 栈样本 {sum(s['stacks'].values())} 条，{counts(s['stacks'])}，上报失败 {s['sample_failures']}")
         print(f"含 GT 关键调用的样本（可重叠）{counts(s['gt_paths'])}")
         print(f"含 GTNut 方法的样本（可重叠）{counts(s['modules'])}")
         if s["capture_ms"]:
+            last = max(group["samples"], key=lambda r: int(r["id"]))
+            print(f"截至末个普通样本，观察器本次启动累计机会 {int(last['chances'])}，"
+                  f"未命中阶段 {int(last['other'])}，采集中移出 {int(last['moving'])}，"
+                  f"此后还有 {w[-1]['window'] * w[-1]['ticks'] - int(last['id'])} 刻未见普通样本")
             print(f"观察线程成功抓栈耗时中位数 {statistics.median(s['capture_ms']):.3f} ms，"
                   f"最大 {max(s['capture_ms']):.3f} ms，主线程停顿需另查")
         if group["tail"]:
