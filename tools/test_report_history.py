@@ -50,7 +50,9 @@ def test():
             d = dict(epochMs=a+110000, runMs=a+50000, id=1200, tick=1200, kind=kind,
                      elapsedNs=500000000, phase="save", frames="secret")
             return [d.get(k, 0) for k in STALL]
-        write(core/"stalls-0.csv", STALL, event("ready"), event("stack"), event("end"))
+        tail = event("end")
+        tail[:4] = [a+291000, a+50000, 4801, 4801]
+        write(core/"stalls-0.csv", STALL, event("ready"), event("stack"), event("end"), tail)
         result = collect(root)
         groups, unmatched, missing = result
         assert len(groups) == 2 and unmatched == {"samples": 1} and missing == 0
@@ -58,6 +60,7 @@ def test():
         assert abs(first["ordinary"] - 15) < 1e-6 and first["save_mean"] == 500
         assert first["gaps"] == 1 and first["stacks"] == {"GT/输电": 1} and first["stalls"] == {"save": 1}
         assert first["modules"] == {"power": 1}
+        assert [r["id"] for r in groups[a+48000]["tail"]] == ["4801"]
         assert summarize(groups[b+49000])["stacks"] == {"AE": 1}
         stream = io.StringIO()
         with contextlib.redirect_stdout(stream):
@@ -66,6 +69,7 @@ def test():
         assert "secret" not in text and "history" in text and "detail" in text and "15.000" in text
         subset, _, _ = collect(root, 1, 2)
         assert len(subset) == 1 and not subset[a+48000]["samples"]
+        assert not subset[a+48000]["tail"]
         assert abs(summarize(subset[a+48000])["ordinary"] - 20) < 1e-6
         write(mod/"runs-v1.csv", RUN)
         assert any(g["mark"] is None for g in collect(root)[0].values())

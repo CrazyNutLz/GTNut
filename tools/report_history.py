@@ -158,7 +158,7 @@ def collect(root, skip=0, through=None):
         usable = [r for r in seq if r["window"] > skip and (through is None or r["window"] <= through)]
         if not usable:
             continue
-        selected[key] = {"mark": marker.get(key), "ticks": usable, "samples": [], "stalls": []}
+        selected[key] = {"mark": marker.get(key), "ticks": usable, "samples": [], "stalls": [], "tail": []}
         for w in usable:
             by_window[w["window"]].append((key, w))
     if not selected:
@@ -168,6 +168,7 @@ def collect(root, skip=0, through=None):
     seen, watches = set(), {}
     sizes = {g["ticks"][0]["ticks"] for g in selected.values()}
     unmatched = Counter()
+    pending = []
     for name, header, volumes, limit in [("samples", SAMPLE, 8, 2 * MIB), ("stalls", STALL, 4, MIB)]:
         for raw in rows(core, [f"{name}-{i}.csv" for i in range(volumes)], header, limit):
             if raw.get("kind") == "ready":
@@ -195,12 +196,26 @@ def collect(root, skip=0, through=None):
                         match.append(k)
             if len(match) != 1:
                 unmatched[name] += 1
+                if not match and skip == 0 and through is None:
+                    pending.append((name, run, serial, epoch, raw))
                 continue
             key = match[0]
             if watches.setdefault(key, run) != run or watches.setdefault(("run", run), key) != key:
                 raise ValueError("observer spans multiple boots")
             selected[key][name].append(raw)
-    return selected, unmatched, len(set(marker) - groups.keys())
+    # The final partial window is not published by TickMetrics. Retain
+    # observer events (including a last save-all) only when this exact
+    # observer was already associated with a complete window of this boot.
+    for name, run, serial, epoch, raw in pending:
+        key = watches.get(("run", run))
+        if key is None:
+            continue
+        last = selected[key]["ticks"][-1]
+        end = last["window"] * last["ticks"]
+        if end < serial < end + last["ticks"] and epoch >= last["epochMs"] - SKEW_MS:
+            selected[key]["tail"].append(raw)
+            unmatched[name] -= 1
+    return selected, +unmatched, len(set(marker) - groups.keys())
 
 
 def summarize(group):
@@ -261,6 +276,12 @@ def report(result):
         if s["capture_ms"]:
             print(f"观察线程成功抓栈耗时中位数 {statistics.median(s['capture_ms']):.3f} ms，"
                   f"最大 {max(s['capture_ms']):.3f} ms，主线程停顿需另查")
+        if group["tail"]:
+            tail = group["tail"]
+            ends = Counter(r["phase"] for r in tail if r.get("kind") == "end")
+            longest = max((int(r["elapsedNs"]) for r in tail if "kind" in r), default=0)
+            print(f"末窗后另有 {len(tail)} 条观察记录，含已结束慢刻 {counts(ends)}，"
+                  f"最长已观测慢刻 {longest/1e6:.3f} ms，未计入上述完整窗口")
         if mark and mark["mode"] == "history":
             if mark["stallWatch"] != "true" or not 5 <= mark["hotSampleSeconds"] <= 300:
                 print("启动参数未开启普通栈采样。")
