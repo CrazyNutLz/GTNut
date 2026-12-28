@@ -52,7 +52,7 @@ def levels_after_install(seed, world, version):
     # The core-only raw comparator expects the same mod set in every file.
     # Validate the one allowed versioned change against the seed, then check
     # all 512 active/previous records against the current authoritative lists.
-    require(version in (None, "1.0.0-rc.2"), "unknown test candidate")
+    require(version in (None, "1.0.0-rc.2", "1.0.0-rc.4", "1.0.0-rc.5"), "unknown test candidate")
     check_world.all_levels(seed, seed, world, version, None)
     worlds = [f"PERSONAL_DIM_{d}" for d in range(1100, 1356)]
     levels = [world / d / name for d in worlds for name in ("level.dat", "level.dat_old")]

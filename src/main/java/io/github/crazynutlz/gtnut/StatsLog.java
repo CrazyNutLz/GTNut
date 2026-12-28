@@ -1,6 +1,7 @@
 package io.github.crazynutlz.gtnut;
 
 import java.io.IOException;
+import java.lang.management.ManagementFactory;
 import java.io.InputStream;
 import java.io.BufferedInputStream;
 import java.nio.charset.StandardCharsets;
@@ -25,13 +26,25 @@ final class StatsLog {
                 t.setPriority(Thread.MIN_PRIORITY);
                 return t;
             });
-    private final long session = System.currentTimeMillis();
+    private final long session;
     private final Path directory;
     private final int limit;
     private int dropped;
     volatile boolean failed;
 
-    StatsLog(Path directory, int limit) {
+    static final String RUN_HEADER = "version,jvmStartMs,sessionMs,mode,mask,tickReport,tickHistory,stallWatch,hotSampleSeconds\n";
+
+    // Once at FML server start. No executor, tick listener or GT hooks in history mode.
+    static void recordRun(Path directory, long session, String mode, int mask) throws IOException {
+        long jvm = ManagementFactory.getRuntimeMXBean().getStartTime();
+        String row = GTNutMod.VERSION + "," + jvm + "," + session + "," + mode + "," + mask
+                + "," + Integer.getInteger("nut.tickReport", 0) + "," + Boolean.getBoolean("nut.tickHistory")
+                + "," + Boolean.getBoolean("nut.stallWatch") + "," + Integer.getInteger("nut.hotSampleSeconds", 0) + "\n";
+        append(directory, "runs-v1", RUN_HEADER, 64 * 1024, row);
+    }
+
+    StatsLog(Path directory, int limit, long session) {
+        this.session = session;
         this.directory = directory;
         this.limit = limit;
         writer.prestartCoreThread();
@@ -68,8 +81,8 @@ final class StatsLog {
         }
     }
 
-    private Path file(int number) {
-        return directory.resolve("stats-v1" + (number == 0 ? "" : "." + number) + ".csv");
+    private static Path file(Path directory, String stem, int number) {
+        return directory.resolve(stem + (number == 0 ? "" : "." + number) + ".csv");
     }
 
     private static void ensure(Path dir) throws IOException {
@@ -78,13 +91,13 @@ final class StatsLog {
             throw new IOException("unexpected log path");
     }
 
-    private static long size(Path f) throws IOException {
+    private static long size(Path f, String header) throws IOException {
         if (Files.notExists(f, LinkOption.NOFOLLOW_LINKS)) return 0;
         if (!Files.isRegularFile(f, LinkOption.NOFOLLOW_LINKS)) throw new IOException("unexpected file");
         long n = Files.size(f);
         if (n != 0) {
             try (InputStream input = new BufferedInputStream(Files.newInputStream(f, LinkOption.NOFOLLOW_LINKS))) {
-                for (byte b : HEADER.getBytes(StandardCharsets.US_ASCII))
+                for (byte b : header.getBytes(StandardCharsets.US_ASCII))
                     if (input.read() != b) throw new IOException("foreign header");
             }
         }
@@ -92,18 +105,24 @@ final class StatsLog {
     }
 
     void append(String data) throws IOException {
+        append(directory, "stats-v1", HEADER, limit, data);
+    }
+
+    private static void append(Path directory, String stem, String header, int limit, String data) throws IOException {
         ensure(directory.getParent());
         ensure(directory);
-        long length = size(file(0));
+        Path current = file(directory, stem, 0);
+        long length = size(current, header);
         if (length + data.length() > limit) {
-            for (int i = 1; i <= 3; i++) size(file(i));
+            for (int i = 1; i <= 3; i++) size(file(directory, stem, i), header);
             for (int i = 2; i >= 0; --i) {
-                if (Files.exists(file(i), LinkOption.NOFOLLOW_LINKS))
-                    Files.move(file(i), file(i + 1), StandardCopyOption.REPLACE_EXISTING);
+                Path old = file(directory, stem, i);
+                if (Files.exists(old, LinkOption.NOFOLLOW_LINKS))
+                    Files.move(old, file(directory, stem, i + 1), StandardCopyOption.REPLACE_EXISTING);
             }
             length = 0;
         }
-        Files.write(file(0), ((length == 0 ? HEADER : "") + data).getBytes(StandardCharsets.US_ASCII),
+        Files.write(current, ((length == 0 ? header : "") + data).getBytes(StandardCharsets.US_ASCII),
                 StandardOpenOption.CREATE, StandardOpenOption.APPEND, LinkOption.NOFOLLOW_LINKS);
     }
 

@@ -47,10 +47,14 @@ def package(out, digest):
     accepted = {"Compatibility", "EnergyTargets", "GTNut", "GTNutMod", "IngredientOrder",
                 "IngredientOrder$1", "IngredientOrder$Branch", "IngredientOrder$Frame",
                 "IngredientOrder$View", "LiveDemand", "RecipeStep", "RecipeStep$Request", "SlotBuffer",
-                "Meter", "Meter$Window", "Statistics", "StatsLog"}
+                "Meter", "Meter$Window", "Statistics", "StatsLog", "SampledPower", "SampledPower$Demand"}
+    accepted.update("Trace" + x for x in tuple(accepted)
+                    if x.startswith("IngredientOrder") or x in {"EnergyTargets", "SlotBuffer"})
     accepted.update("mixin/" + x + "Mixin" for x in (
         "Cable", "Demand", "Ingredient", "LookupBranch", "LookupFrame", "LookupIterator",
         "MachineSlots", "RecipeBackend", "RecipeQuery"))
+    accepted.update(name.replace("mixin/", "mixin/Trace") for name in tuple(accepted)
+                    if name.startswith("mixin/") and name != "mixin/RecipeBackendMixin")
     allowed.update(PKG + "/" + name + ".class" for name in accepted)
     with zipfile.ZipFile(f) as z:
         require(z.testzip() is None and set(z.namelist()) == allowed and len(z.namelist()) == len(allowed),
@@ -66,7 +70,8 @@ def package(out, digest):
     for name in ("check_delta", "review_update"):
         text = (ROOT / "tools" / (name + ".py")).read_text("utf-8")
         pkg["检查工具/" + name + ".py"] = text.replace("@ARCHIVE@", f.name).replace("@SHA256@", digest).encode()
-    pkg["检查工具/report_stats.py"] = (ROOT / "tools/report_stats.py").read_bytes()
+    for name in ("report_stats.py", "report_history.py"):
+        pkg["检查工具/" + name] = (ROOT / "tools" / name).read_bytes()
     for name in ("试运行说明", "验证报告", "更新兼容", "性能统计"):
         pkg[name + ".md"] = (ROOT / "docs" / (name + ".md")).read_bytes()
     pkg["BUILD.txt"] = (f.name + "\nGit " + revision + "\nSHA-256 " + digest + "\n").encode()

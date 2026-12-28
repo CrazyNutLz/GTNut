@@ -78,7 +78,12 @@ def build(args):
         # the compile-time descriptors only. All GT signatures come from the pinned JAR.
         api = Path(tmp) / "api"
         compile_java(api, (ROOT / "src/test/stubs/net/minecraft").rglob("*.java"), [])
-        compile_java(classes, (main / "java").rglob("*.java"), [api, *paths.values()])
+        # Build the plain files and optional tracing entry points together.
+        # Resolve this sibling by path even with isolated Python (-I).
+        import runpy
+        variants = Path(tmp) / "tracing"
+        runpy.run_path(str(ROOT / "profile_sources.py"))["instrument"](main / "java" / PKG, variants / PKG)
+        compile_java(classes, [*(main / "java").rglob("*.java"), *variants.rglob("*.java")], [api, *paths.values()])
         # Do not declare ModSide. JarJar 0.3.7 reads a non-public FML field
         # on this server when that manifest attribute is present. GTNut checks
         # the side via the public API before selecting mixins.

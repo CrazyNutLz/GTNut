@@ -2,6 +2,7 @@
 import argparse
 import csv
 import math
+import re
 from pathlib import Path
 from collections import defaultdict
 
@@ -27,6 +28,9 @@ def read_files(folder):
             for row in reader:
                 if None in row or None in row.values() or row["feature"] not in NAMES:
                     raise ValueError("incomplete row")
+                if not re.fullmatch(r"1\.0\.0-(?:dev|rc)\.[1-9]\d*", row["version"]):
+                    raise ValueError("invalid version")
+                limit = 128 if row["version"] in {"1.0.0-rc.3", "1.0.0-rc.4"} else 64
                 for key in NUMERIC:
                     row[key] = int(row[key])
                     if row[key] < 0:
@@ -34,7 +38,7 @@ def read_files(folder):
                 row["sumSquaresMs"] = float(row["sumSquaresMs"])
                 if not (0 <= row["sumSquaresMs"] < math.inf and
                         row["timed"] + row["capped"] <= row["hits"] <= row["calls"] and
-                        row["timed"] <= row["sampledTicks"] * 128 and row["wins"] <= row["pairs"] and
+                        row["timed"] <= row["sampledTicks"] * limit and row["wins"] <= row["pairs"] and
                         row["paired"] in ("true", "false") and row["enabled"] in ("true", "false")):
                     raise ValueError("invalid counters")
                 bucket = windows[row["version"], row["sessionMs"], row["endTick"]]
@@ -70,6 +74,8 @@ def report(windows, include_edges=False):
         print(f"\n{version} 会话 {session} 对照 {mode} 窗口 {len(rows)} "
               f"采样刻 {sum(r['sampledTicks'] for r in rows)} "
               f"已报告丢窗 {max(r['dropped'] for r in rows)} 内部断点 {holes}")
+        if version not in {"1.0.0-rc.3", "1.0.0-rc.4"}:
+            print("采样刻内另抽输电 1/16（含对应需求）、槽位 1/4。各计数均为实抽数量，未外推。")
         for i, name in enumerate(NAMES):
             selected = [b[name] for b in buckets if b[name]["enabled"] == "true"]
             if not selected:
@@ -81,7 +87,7 @@ def report(windows, include_edges=False):
 
             if name != "all":
                 hits, calls, timed = map(total, ["hits", "calls", "timed"])
-                rate = f"{100 * hits / calls:.2f}%" if calls else "无调用"
+                rate = f"{100 * hits / calls:.2f}%" if calls else "无调用样本"
                 avg = f"{total('ns') / timed:.1f} ns" if timed else "无计时"
                 print(f"{name} 命中 {hits}/{calls} {rate} 计时均值 {avg} n={timed} "
                       f"封顶后未计时 {total('capped')} {UNITS[i]} {total('work')}")

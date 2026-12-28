@@ -1,7 +1,5 @@
 package io.github.crazynutlz.gtnut.mixin;
 
-import io.github.crazynutlz.gtnut.Meter;
-
 import gnu.trove.list.array.TIntArrayList;
 import io.github.crazynutlz.gtnut.SlotBuffer;
 import net.minecraft.item.ItemStack;
@@ -21,7 +19,6 @@ public abstract class MachineSlotsMixin {
             require = 1, allow = 1, remap = false)
     private TIntArrayList gtnut$temporarySlots() {
         // The backing length is a sizing hint, never a bound on a virtual inventory.
-        if (Meter.current(Meter.SLOTS) == Meter.ORIGINAL) return new TIntArrayList();
         ItemStack[] storage = mInventory;
         return new SlotBuffer(storage == null ? 10 : storage.length);
     }

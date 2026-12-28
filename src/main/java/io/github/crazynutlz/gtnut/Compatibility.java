@@ -44,7 +44,7 @@ public final class Compatibility {
     }
 
     // The reviewed core launcher need not accept additional JVM options.
-    // Disable-only markers have no contents, and we never create files.
+    // Optional marker files have no contents. Discovery never creates them.
     static Properties switches(File configDir, Properties jvm) {
         Properties effective = new Properties(jvm);
         if (configDir == null || !Files.isDirectory(configDir.toPath(), LinkOption.NOFOLLOW_LINKS)) {
@@ -59,6 +59,9 @@ public final class Compatibility {
         disableIfPresent(config, effective, "recipes", "gtnut-disable-recipes.flag");
         disableIfPresent(config, effective, "order", "gtnut-disable-order.flag");
         disableIfPresent(config, effective, "stats", "gtnut-disable-stats.flag");
+        if (Files.isRegularFile(config.resolve("gtnut-detail.flag"), LinkOption.NOFOLLOW_LINKS)) {
+            effective.setProperty("gtnut.detail", "true");
+        }
         if (Files.isRegularFile(config.resolve("gtnut-compare.flag"), LinkOption.NOFOLLOW_LINKS)) {
             effective.setProperty("gtnut.compare", "true");
         }

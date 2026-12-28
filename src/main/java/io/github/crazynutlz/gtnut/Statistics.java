@@ -1,5 +1,6 @@
 package io.github.crazynutlz.gtnut;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import java.util.Properties;
@@ -7,15 +8,20 @@ import java.util.Properties;
 /** Tick boundaries are supplied by FML. Separate passive and optional paired ticks. */
 final class Statistics {
     static int enabled;
-    static boolean compare;
+    static boolean detail, compare;
 
-    static void configure(List<String> mixins, Properties settings) {
+    static List<String> configure(List<String> mixins, Properties settings) {
         enabled = 0;
-        compare = false;
-        if (!Compatibility.enabled(settings, "stats")) return;
+        detail = compare = false;
+        if (!Compatibility.enabled(settings, "stats")) return mixins;
         String[] keys = {"CableMixin", "DemandMixin", "MachineSlotsMixin", "RecipeQueryMixin", "IngredientMixin"};
         for (int i = 0; i < keys.length; ++i) if (mixins.contains(keys[i])) enabled |= 1 << i;
         compare = enabled != 0 && "true".equals(settings.getProperty("gtnut.compare"));
+        detail = compare || (enabled != 0 && "true".equals(settings.getProperty("gtnut.detail")));
+        if (!detail) return mixins;
+        List<String> result = new ArrayList<>();
+        for (String name : mixins) result.add(name.equals("RecipeBackendMixin") ? name : "Trace" + name);
+        return result;
     }
 
     private final Random random;
@@ -38,7 +44,7 @@ final class Statistics {
 
     void begin() {
         if (Thread.currentThread() != window.owner) return;
-        Meter.active = null;
+        if (inside) Meter.active = null;
         if (log.failed) {
             inside = false;
             feature = -1;
@@ -63,7 +69,7 @@ final class Statistics {
 
     void end() {
         if (!inside || Thread.currentThread() != window.owner) return;
-        Meter.active = null;
+        if (Meter.active != null) Meter.active = null;
         inside = false;
         if (feature >= 0) {
             long elapsed = System.nanoTime() - start;

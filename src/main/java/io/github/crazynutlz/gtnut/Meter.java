@@ -4,14 +4,17 @@ package io.github.crazynutlz.gtnut;
 public final class Meter {
     public static final int POWER = 0, DEMAND = 1, SLOTS = 2, RECIPES = 3, ORDER = 4, ALL = 5;
     static final String[] NAMES = {"power", "demand", "slots", "recipes", "order", "all"};
-    private static final int[] MASK = {127, 255, 63, 3, 31};
+    // First draw selects whole transfers and slot queries. Timer draws use
+    // another stream. All consumers of a selected transfer stay together.
+    private static final int[] MASK = {31, 255, 31, 7, 31};
+    static final int LIMIT = 64;
     public static final Meter ORIGINAL = new Meter();
     static volatile Window active;
 
     long calls, hits, work, timed, nanos, capped;
     long pairs, originalNs, normalNs, wins;
     double sumSquaresMs;
-    private int remaining, random;
+    private int remaining, random, draw;
 
     /** Null on ordinary ticks, disabled modules, and every other thread. */
     public static Window capture() {
@@ -22,6 +25,19 @@ public final class Meter {
     public static Meter current(int feature) {
         Window window = capture();
         return window == null ? null : window.get(feature);
+    }
+
+    public boolean admit(int feature) {
+        int x = draw;
+        x ^= x << 13;
+        x ^= x >>> 17;
+        draw = x ^ (x << 5);
+        return (draw & (feature == POWER ? 15 : 3)) == 0;
+    }
+
+    public boolean answer(long timer, boolean value) {
+        if (timer != 0) finish(timer);
+        return value;
     }
 
     public void attempt() { ++calls; }
@@ -77,7 +93,8 @@ public final class Meter {
             ++samples;
             control = -1;
             for (int i = 0; i < ALL; ++i) {
-                rows[i].remaining = 128;
+                rows[i].remaining = LIMIT;
+                rows[i].draw = (Integer.rotateLeft(seed, 11) ^ (0x7f4a7c15 * (i + 1))) | 1;
                 rows[i].random = (seed + i * 0x9e3779b9) | 1;
             }
             active = this;

@@ -55,14 +55,9 @@ public final class SlotBuffer extends TIntArrayList {
     }
 
     @Override public int[] toArray() {
-        Meter sample = Meter.current(Meter.SLOTS);
-        if (sample == Meter.ORIGINAL) sample = null;
-        if (sample != null) sample.attempt();
         if (_data != EMPTY) return super.toArray();
-        long start = sample == null ? 0 : sample.hit(Meter.SLOTS);
         int[] result = new int[Long.bitCount(slots)];
         emit(result, slots);
-        if (start != 0) sample.finish(start);
         return result;
     }
 }

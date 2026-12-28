@@ -1,0 +1,93 @@
+"""Synthetic two-boot and rotated log regression. No server access."""
+import contextlib
+import csv
+import io
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from report_history import RUN, TICK, STALL, SAMPLE, collect, report, summarize, category
+
+
+def write(path, columns, *rows):
+    with path.open("w", encoding="ascii", newline="") as stream:
+        out = csv.writer(stream)
+        out.writerow(columns)
+        out.writerows(rows)
+
+
+def tick(jvm, i, ordinary=10, delay=2):
+    return [jvm+50000+i*60000, 50000+i*60000+delay, i, 1200, 1200-int(i==1), 60000, 20,
+            (1199*ordinary+500)/1200, 20, 25, 500, 510, 1, 1, 0, 1, 500, 500,
+            1 << 28, 1 << 29, 1 << 30, i, 9*i, 0]
+
+
+def reject(root):
+    try:
+        collect(root)
+        raise AssertionError("should reject invalid history")
+    except (ValueError, csv.Error, UnicodeError):
+        pass
+
+
+def test():
+    with TemporaryDirectory() as folder:
+        root = Path(folder).resolve()
+        core, mod = root / "CrucibleNut", root / "GTNut"
+        core.mkdir()
+        mod.mkdir()
+        a, b = 1000000, 2000000
+        boot = ["1.0.0-rc.5", a, a+48000, "history", 31, 1200, "true", "true", 10]
+        write(mod/"runs-v1.2.csv", RUN, boot)
+        write(mod/"runs-v1.csv", RUN, ["1.0.0-rc.5", b, b+49000, "detail", 31, 1200, "true", "true", 10])
+        write(core/"ticks-7.csv", TICK, tick(a, 1), tick(a, 2, 20, delay=380))
+        write(core/"ticks-0.csv", TICK, tick(a, 4, 15), tick(b, 1, 12))
+        raw = [a+65000, a+50000, 300, 300, "worlds", 50000, "RUNNABLE", "-",
+               1234, 3, 1, 1, 0, "io.github.crazynutlz.gtnut.EnergyTargets#send:44|secret"]
+        write(core/"samples-2.csv", SAMPLE, raw,
+              [b+66000, b+50000, *raw[2:-1], "appeng.me.Grid#tick:21|secret"],
+              [b+66000, b+50000, 1800, 1800, *raw[4:]])
+        def event(kind):
+            d = dict(epochMs=a+110000, runMs=a+50000, id=1200, tick=1200, kind=kind,
+                     elapsedNs=500000000, phase="save", frames="secret")
+            return [d.get(k, 0) for k in STALL]
+        write(core/"stalls-0.csv", STALL, event("ready"), event("stack"), event("end"))
+        result = collect(root)
+        groups, unmatched, missing = result
+        assert len(groups) == 2 and unmatched == {"samples": 1} and missing == 0
+        first = summarize(groups[a+48000])
+        assert abs(first["ordinary"] - 15) < 1e-6 and first["save_mean"] == 500
+        assert first["gaps"] == 1 and first["stacks"] == {"GT/输电": 1} and first["stalls"] == {"save": 1}
+        assert first["modules"] == {"power": 1}
+        assert summarize(groups[b+49000])["stacks"] == {"AE": 1}
+        stream = io.StringIO()
+        with contextlib.redirect_stdout(stream):
+            report(result)
+        text = stream.getvalue()
+        assert "secret" not in text and "history" in text and "detail" in text and "15.000" in text
+        subset, _, _ = collect(root, 1, 2)
+        assert len(subset) == 1 and not subset[a+48000]["samples"]
+        assert abs(summarize(subset[a+48000])["ordinary"] - 20) < 1e-6
+        write(mod/"runs-v1.csv", RUN)
+        assert any(g["mark"] is None for g in collect(root)[0].values())
+        write(mod/"runs-v1.csv", RUN, [boot[0], a+100, a+48100, *boot[3:]])
+        assert all(g["mark"] is None for g in collect(root)[0].values())
+        write(core/"ticks-1.csv", TICK, tick(a, 2))
+        reject(root)
+        write(core/"ticks-1.csv", TICK, tick(a, 3)[:-1])
+        reject(root)
+        write(core/"ticks-1.csv", TICK, tick(a, 3, float("nan")))
+        reject(root)
+        write(core/"ticks-1.csv", TICK, tick(a, 3))
+        write(core/"samples-2.csv", SAMPLE, raw, raw)
+        reject(root)
+    assert category("gregtech.api.metatileentity.implementations.MTEBasicTank#onPreTick:41") == "GT/储罐预更新"
+    assert category("gregtech.api.metatileentity.BaseMetaTileEntity#updateAvgEUIO:1") == "GT/平均能量统计"
+    assert category("gregtech.api.recipe.lookup.GTRecipeLookup#next:91") == "GT/配方索引"
+    assert category("java.util.Random#next:41|gregtech.test.MTECable#transferElectricity:100") == "GT/输电"
+    assert category("gregtech.api.metatileentity.BaseMetaTileEntity#gtnut$needsEnergy:12") == "GT/需求"
+    print("PASS rotated core and GTNut history, time ranges, weighted ordinary MSPT, "
+          "mixed sessions, missing markers, ambiguity, privacy, malformed/duplicate windows")
+
+
+if __name__ == "__main__":
+    test()
