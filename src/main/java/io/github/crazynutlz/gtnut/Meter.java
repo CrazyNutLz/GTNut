@@ -14,13 +14,14 @@ public final class Meter {
     private int remaining, random;
 
     /** Null on ordinary ticks, disabled modules, and every other thread. */
-    public static Meter current(int feature) {
+    public static Window capture() {
         Window window = active;
-        if (window == null || window.owner != Thread.currentThread()) return null;
-        if (window.control >= 0) {
-            return window.control == feature || window.control == ALL ? ORIGINAL : null;
-        }
-        return (window.mask & 1 << feature) != 0 ? window.rows[feature] : null;
+        return window != null && window.owner == Thread.currentThread() ? window : null;
+    }
+
+    public static Meter current(int feature) {
+        Window window = capture();
+        return window == null ? null : window.get(feature);
     }
 
     public void attempt() { ++calls; }
@@ -56,7 +57,7 @@ public final class Meter {
         sumSquaresMs += diff * diff;
     }
 
-    static final class Window {
+    public static final class Window {
         Thread owner = Thread.currentThread();
         final Meter[] rows = new Meter[NAMES.length];
         final int mask;
@@ -65,6 +66,11 @@ public final class Meter {
         Window(int enabled) {
             mask = enabled;
             for (int i = 0; i < rows.length; i++) rows[i] = new Meter();
+        }
+
+        public Meter get(int feature) {
+            if (control >= 0) return control == feature || control == ALL ? ORIGINAL : null;
+            return (mask & 1 << feature) != 0 ? rows[feature] : null;
         }
 
         void observe(int seed) {
