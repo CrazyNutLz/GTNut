@@ -58,6 +58,8 @@ public final class Compatibility {
         disableIfPresent(config, effective, "demand", "gtnut-disable-demand.flag");
         disableIfPresent(config, effective, "recipes", "gtnut-disable-recipes.flag");
         disableIfPresent(config, effective, "order", "gtnut-disable-order.flag");
+        disableIfPresent(config, effective, "tesla", "gtnut-disable-tesla.flag");
+        disableIfPresent(config, effective, "dispatch", "gtnut-disable-dispatch.flag");
         disableIfPresent(config, effective, "stats", "gtnut-disable-stats.flag");
         if (Files.isRegularFile(config.resolve("gtnut-detail.flag"), LinkOption.NOFOLLOW_LINKS)) {
             effective.setProperty("gtnut.detail", "true");
@@ -76,6 +78,16 @@ public final class Compatibility {
 
     static boolean enabled(Properties settings, String key) {
         return "true".equals(settings.getProperty("gtnut." + key, "true"));
+    }
+
+    // 1.1 extensions are independent of the five original measurement bits.
+    static List<String> extensions(List<String> base, String gt, String uni, Properties settings) {
+        if (!GT.equals(gt) || !UNI.equals(uni) || !enabled(settings, "enabled")
+                || !"21".equals(System.getProperty("java.specification.version"))) return base;
+        List<String> result = new ArrayList<>(base);
+        if ("true".equals(settings.getProperty("gtnut.tesla"))) result.add("TeslaRegistrationMixin");
+        if ("true".equals(settings.getProperty("gtnut.dispatch"))) result.add("MachineDispatchMixin");
+        return result;
     }
 
     static List<String> select(boolean server, String gt, String uni, Properties settings) {

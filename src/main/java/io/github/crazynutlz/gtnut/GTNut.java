@@ -30,6 +30,7 @@ public final class GTNut implements ILateMixinLoader {
             String uni = Compatibility.digest(Compatibility.archiveOf(ILateMixinLoader.class));
             List<String> mixins = Compatibility.select(true, gt, uni, settings);
             mixins = Statistics.configure(mixins, settings);
+            mixins = Compatibility.extensions(mixins, gt, uni, settings);
             System.out.println("[GTNut] " + GTNutMod.VERSION + " GT=" + mod.getVersion()
                     + " knownGT=" + Compatibility.GT.equals(gt) + " knownLoader=" + Compatibility.UNI.equals(uni)
                     + " selected=" + mixins);
