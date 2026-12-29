@@ -1,6 +1,12 @@
 # GTNut
 
-独立、可停用的 GregTech 服务端补丁，与 [Crucible Nut 1.7 RC.1](https://github.com/CrazyNutLz/Crucible/tree/nut/rc-1.7.0-1/nut/rc17) 和 [AENut 1.1 RC.1](https://github.com/CrazyNutLz/AENut/tree/rc/1.1.0-1) 配套。客户端无须安装。这里只提供源码与验证方法。
+独立、可停用的 GregTech 服务端补丁，与 [Crucible Nut 1.8](https://github.com/CrazyNutLz/Crucible/tree/nut/rc-1.8.0-1/nut/rc18) 和 [AENut 1.2](https://github.com/CrazyNutLz/AENut/tree/rc/1.2.0-1) 配套。客户端无须安装。这里只提供源码与验证方法。
+
+## 1.3.0-rc.1
+
+[启用条件、收益、反例和回退](docs/1.3试运行.md) · [联合验证](https://github.com/CrazyNutLz/Crucible/blob/nut/rc-1.8.0-1/nut/rc18/验证记录.md)
+
+配方查询减少了流的创建。另有三个可选项，分别处理 WR-CBE 读索引、OC 自动保存时的重复目录扫描和从未使用的机器电量统计环。OC 仍逐个提交设备写入，读取仍等待写完。它需要配套核心与指定版本的 OC。没有更改 GT 电力分配规则。
 
 ## 1.2.0-rc.1
 
