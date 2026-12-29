@@ -42,7 +42,7 @@ def sha(file):
 def parser():
     p = argparse.ArgumentParser()
     p.add_argument("--kit", type=Path, required=True, help="development copy with mods and libraries")
-    p.add_argument("--core", type=Path, required=True, help="verified Crucible Nut 1.5, 1.6 or 1.7 RC.1 JAR")
+    p.add_argument("--core", type=Path, required=True, help="verified Crucible Nut 1.5, 1.6, 1.7 or 1.8 RC.1 JAR")
     return p
 
 
@@ -54,6 +54,7 @@ def dependencies(args):
         if name == "core":
             trusted.add("117f79a5877828a4e86f9233272126d0c957e3a95dc2a7e5a37fa2fe5437d532")  # 1.6 RC.1
             trusted.add("b33f8a9400ca233c878e306cfb66092bafff82c90d80703b436dc5fcef749e9a")  # 1.7 RC.1
+            trusted.add("96df54203b1f4d82e46943840876bf2facdfa5f6e92484d3bdb1dbf024b82ce6")  # 1.8 RC.1
         if not f.is_file() or sha(f) not in trusted:
             raise ValueError("unexpected dependency: " + name)
         paths[name] = f
