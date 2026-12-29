@@ -23,6 +23,19 @@ public final class CompatibilityTest {
         assert Compatibility.extensions(empty, gt + "0", uni, p).isEmpty();
         assert Compatibility.extensions(empty, gt, uni + "0", p).isEmpty();
         Path guards = Files.createTempDirectory("tesla-switch");
+        assert !Compatibility.supportsFrequency(gt, uni, Compatibility.WR, p);
+        Properties wr = new Properties();
+        wr.setProperty("gtnut.frequency", "true");
+        assert Compatibility.supportsFrequency(gt, uni, Compatibility.WR, wr);
+        assert !Compatibility.supportsFrequency(gt, uni, "", wr);
+        assert !Compatibility.supportsFrequency(gt, uni, Compatibility.WR + "0", wr);
+        assert !Compatibility.supportsFrequency(gt + "0", uni, Compatibility.WR, wr);
+        assert !Compatibility.supportsFrequency(gt, uni + "0", Compatibility.WR, wr);
+        Path flag = Files.createFile(guards.resolve("gtnut-disable-frequency.flag"));
+        assert !Compatibility.supportsFrequency(gt, uni, Compatibility.WR, Compatibility.switches(guards.toFile(), wr));
+        Files.delete(flag);
+        wr.setProperty("gtnut.enabled", "false");
+        assert !Compatibility.supportsFrequency(gt, uni, Compatibility.WR, wr);
         for (String name : Arrays.asList("recipes", "streams")) {
             Path file = Files.createFile(guards.resolve("gtnut-disable-" + name + ".flag"));
             var off = Compatibility.switches(guards.toFile(), p);

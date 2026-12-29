@@ -22,6 +22,7 @@ public final class Compatibility {
     static final String UNI = "ad0ea4f92daf7bf7ec5c10e16258425e47929126954aea5d80df69ce26cd7318";
 
     static final String TST = "fe77b83ad87cac816e820908ed9a0b580f70f387a4103ea1cdce0535136aa530";
+    static final String WR = "71f52cd25d993bb5523d779461ad0168c7f89ed44181846e368f8a1eaa7ce192";
 
     private Compatibility() {}
 
@@ -64,6 +65,7 @@ public final class Compatibility {
         disableIfPresent(config, effective, "tesla", "gtnut-disable-tesla.flag");
         disableIfPresent(config, effective, "array", "gtnut-disable-array.flag");
         disableIfPresent(config, effective, "compact", "gtnut-disable-compact.flag");
+        disableIfPresent(config, effective, "frequency", "gtnut-disable-frequency.flag");
         disableIfPresent(config, effective, "stats", "gtnut-disable-stats.flag");
         if (Files.isRegularFile(config.resolve("gtnut-detail.flag"), LinkOption.NOFOLLOW_LINKS)) {
             effective.setProperty("gtnut.detail", "true");
@@ -99,6 +101,12 @@ public final class Compatibility {
         return GT.equals(gt) && UNI.equals(uni) && TST.equals(tst)
                 && "21".equals(System.getProperty("java.specification.version"))
                 && enabled(settings, "enabled") && enabled(settings, "array");
+    }
+
+    static boolean supportsFrequency(String gt, String uni, String wr, Properties settings) {
+        return GT.equals(gt) && UNI.equals(uni) && WR.equals(wr)
+                && "21".equals(System.getProperty("java.specification.version"))
+                && enabled(settings, "enabled") && "true".equals(settings.getProperty("gtnut.frequency"));
     }
 
     static List<String> select(boolean server, String gt, String uni, Properties settings) {

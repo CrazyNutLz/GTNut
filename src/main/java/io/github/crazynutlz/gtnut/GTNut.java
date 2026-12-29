@@ -32,10 +32,15 @@ public final class GTNut implements ILateMixinLoader {
             List<String> mixins = Compatibility.select(true, gt, uni, settings);
             mixins = Statistics.configure(mixins, settings);
             mixins = Compatibility.extensions(mixins, gt, uni, settings);
-            String tst = arraySource(mods, settings);
+            String tst = optionalSource(mods, "TwistSpaceTechnology", Compatibility.enabled(settings, "array"));
             if (Compatibility.supportsArray(gt, uni, tst, settings)) {
                 mixins = new ArrayList<>(mixins);
                 mixins.add("EmptyArraySlotMixin");
+            }
+            String wr = optionalSource(mods, "WR-CBE|Core", "true".equals(settings.getProperty("gtnut.frequency")));
+            if (Compatibility.supportsFrequency(gt, uni, wr, settings)) {
+                mixins = new ArrayList<>(mixins);
+                mixins.add("FrequencyReadMixin");
             }
             System.out.println("[GTNut] " + GTNutMod.VERSION + " GT=" + mod.getVersion()
                     + " knownGT=" + Compatibility.GT.equals(gt) + " knownLoader=" + Compatibility.UNI.equals(uni)
@@ -46,11 +51,11 @@ public final class GTNut implements ILateMixinLoader {
         }
     }
 
-    // A missing, disabled or changed TST must not disable unrelated GT fixes.
-    private static String arraySource(Set<String> mods, Properties settings) {
-        if (!mods.contains("TwistSpaceTechnology") || !Compatibility.enabled(settings, "array")) return "";
+    // Optional integrations are independent, even when their archives cannot be read.
+    private static String optionalSource(Set<String> mods, String id, boolean active) {
+        if (!active || !mods.contains(id)) return "";
         try {
-            ModContainer mod = Loader.instance().getIndexedModList().get("TwistSpaceTechnology");
+            ModContainer mod = Loader.instance().getIndexedModList().get(id);
             return mod == null ? "" : Compatibility.digest(mod.getSource());
         } catch (Exception | LinkageError e) {
             return "";
