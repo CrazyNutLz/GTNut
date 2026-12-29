@@ -39,7 +39,16 @@ if __name__ == "__main__":
         assert "80.00%" in text and "50.0 ns" in text
         assert "+1.000 ms" in text and "-1.000 ms" in text and "样本不足" in text
         assert text.count("100 对") == 2 and "38.000" not in text
-        path.write_bytes(path.read_bytes()[:-15])
+        blob = path.read_bytes()
+        path.write_bytes(blob.replace(b"1.0.0-rc.3", b"1.2.0-rc.1"))
+        assert any(k[0] == "1.2.0-rc.1" for k in read_files(folder))
+        path.write_bytes(blob.replace(b"1.0.0-rc.3", b"1.3.0-rc.1"))
+        try:
+            read_files(folder)
+            raise AssertionError("accepted an unreviewed version")
+        except ValueError:
+            pass
+        path.write_bytes(blob[:-15])
         try:
             render(folder)
             raise AssertionError("accepted partial window")

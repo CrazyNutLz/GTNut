@@ -58,6 +58,11 @@ def test():
         fixed = event("stack")
         fixed[-1] = moving[-1]
         write(core/"stalls-0.csv", STALL, event("ready"), fixed, moving, event("end"), tail)
+        write(mod/"runs-v1.2.csv", RUN, ["1.2.0-rc.1", *boot[1:]])
+        assert collect(root)[0][a+48000]["mark"]["version"] == "1.2.0-rc.1"
+        write(mod/"runs-v1.2.csv", RUN, ["1.3.0-rc.1", *boot[1:]])
+        reject(root)
+        write(mod/"runs-v1.2.csv", RUN, boot)
         result = collect(root)
         groups, unmatched, missing = result
         assert len(groups) == 2 and unmatched == {"samples": 1} and missing == 0
@@ -128,6 +133,11 @@ def test():
     assert category("gregtech.api.recipe.lookup.GTRecipeLookup#next:91") == "GT/配方索引"
     assert category("java.util.Random#next:41|gregtech.test.MTECable#transferElectricity:100") == "GT/输电"
     assert category("gregtech.api.metatileentity.BaseMetaTileEntity#gtnut$needsEnergy:12") == "GT/需求"
+    assert category("appeng.me.cache.CraftingGridCache#setPatternsFromCraftingMethods:7") == "AE/样板重建"
+    assert category("appeng.util.item.NetworkItemList#buildFinalItemList:6") == "AE/库存枚举"
+    assert category("gregtech.api.util.GTUtility#compactInventory:1") == "GT/大仓整理"
+    assert category("gregtech.common.MTEHatchCraftingInputME#postMEPatternChange:8") == "GT/样板通知"
+    assert category("com.Nxer.TwistSpaceTechnology.common.machine.TST_BigBroArray#loadNBTData:8") == "TST/机器读档"
     print("PASS rotated core and GTNut history, time ranges, weighted ordinary MSPT, "
           "mixed sessions, missing markers, quiet tail, ambiguity, privacy, malformed/duplicate windows")
 

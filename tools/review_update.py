@@ -7,7 +7,10 @@ import zipfile
 
 from check_delta import GT, UNI
 
+TST = "fe77b83ad87cac816e820908ed9a0b580f70f387a4103ea1cdce0535136aa530"
 FIXED = {
+    "array": ("com/Nxer/TwistSpaceTechnology/common/machine/TST_BigBroArray",
+              "com/Nxer/TwistSpaceTechnology/common/machine/multiMachineClasses/GTCM_MultiMachineBase"),
     "compact": ("gregtech/api/util/GTUtility", "gregtech/api/interfaces/item/ItemStackSizeCalculator",
                 "gregtech/api/metatileentity/implementations/MTEHatchInputBus"),
     "tesla": ("tectech/mechanics/tesla/", "tectech/thing/metaTileEntity/single/MTETeslaCoil",
@@ -60,15 +63,17 @@ def signatures(path, prefixes):
     return result
 
 
-def review(original, candidate, loader):
-    known = UNI if loader else GT
+def review(original, candidate, loader=False, tst=False):
+    if loader and tst:
+        raise ValueError("one dependency per review")
+    known = TST if tst else UNI if loader else GT
     if sha(original) != known:
         raise ValueError("supply the exact reference JAR")
     other = sha(candidate)
     print("Reference SHA-256", known)
     print("Candidate SHA-256", other)
     for name, targets in FIXED.items():
-        if loader != (name == "loader"):
+        if loader != (name == "loader") or tst != (name == "array"):
             continue
         old, new = signatures(original, targets), signatures(candidate, targets)
         if not old:
@@ -89,6 +94,8 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("reference", type=Path)
     p.add_argument("candidate", type=Path)
-    p.add_argument("--loader", action="store_true", help="review UniMixins instead of GregTech")
+    options = p.add_mutually_exclusive_group()
+    options.add_argument("--loader", action="store_true", help="review UniMixins instead of GregTech")
+    options.add_argument("--tst", action="store_true", help="review TST's BigBroArray and base class")
     a = p.parse_args()
-    raise SystemExit(review(a.reference, a.candidate, a.loader))
+    raise SystemExit(review(a.reference, a.candidate, a.loader, a.tst))

@@ -28,7 +28,7 @@ def read_files(folder):
             for row in reader:
                 if None in row or None in row.values() or row["feature"] not in NAMES:
                     raise ValueError("incomplete row")
-                if not re.fullmatch(r"1\.[01]\.0-(?:dev|rc)\.[1-9]\d*", row["version"]):
+                if not re.fullmatch(r"1\.[012]\.0-(?:dev|rc)\.[1-9]\d*", row["version"]):
                     raise ValueError("invalid version")
                 limit = 128 if row["version"] in {"1.0.0-rc.3", "1.0.0-rc.4"} else 64
                 for key in NUMERIC:

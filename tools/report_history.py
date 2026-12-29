@@ -57,7 +57,7 @@ def runs(root):
     for r in rows(root / "GTNut", names, RUN, 64 * 1024):
         for key in ("jvmStartMs", "sessionMs", "mask", "tickReport", "hotSampleSeconds"):
             r[key] = int(r[key])
-        if not (re.fullmatch(r"1\.[01]\.0-(?:rc|dev)\.[1-9]\d*", r["version"])
+        if not (re.fullmatch(r"1\.[012]\.0-(?:rc|dev)\.[1-9]\d*", r["version"])
                 and r["mode"] in ("history", "detail", "compare") and 0 < r["mask"] <= 31
                 and r["tickHistory"] in ("true", "false") and r["stallWatch"] in ("true", "false")
                 and 0 < r["jvmStartMs"] <= r["sessionMs"]):
@@ -88,7 +88,13 @@ def category(frames):
     # Pick the first relevant subsystem, skipping library frames. This is
     # inclusive stack evidence, never a count of optimization hits.
     for frame in frames.lower().split("|"):
+        if "tst_bigbroarray#loadnbtdata" in frame or "gtnut$hasmachine" in frame:
+            return "TST/机器读档"
         if frame.startswith(("gregtech.", "io.github.crazynutlz.gtnut.", "gtplusplus.", "gtnewhorizons.")):
+            if any(s in frame for s in ("gtutility#compactinventory", "gtnut$scope", "gtnut$seek", ".compactrange#")):
+                return "GT/大仓整理"
+            if "mtehatchcraftinginputme#postmepatternchange" in frame:
+                return "GT/样板通知"
             if "mtebasictank#onpretick" in frame:
                 return "GT/储罐预更新"
             if "basemetatileentity#updateavgeuio" in frame:
@@ -106,6 +112,11 @@ def category(frames):
                 return "GT/配方"
             return "GT/其他"
         if frame.startswith(("appeng.", "ae2.", "extracells.", "io.github.crazynutlz.aenut.")):
+            if any(s in frame for s in ("craftinggridcache#updatepatterns", "craftinggridcache#setpatternsfromcraftingmethods",
+                                        ".patterngroup#", "aenut$group", "aenut$orderedcopy")):
+                return "AE/样板重建"
+            if any(s in frame for s in (".networkitemlist#", ".flatnetwork#", "aenut$items")):
+                return "AE/库存枚举"
             return "AE"
         if ".lighting." in frame:
             return "照明"

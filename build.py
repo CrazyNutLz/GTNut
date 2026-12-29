@@ -53,6 +53,7 @@ def dependencies(args):
         trusted = {digest}
         if name == "core":
             trusted.add("117f79a5877828a4e86f9233272126d0c957e3a95dc2a7e5a37fa2fe5437d532")  # 1.6 RC.1
+            trusted.add("b33f8a9400ca233c878e306cfb66092bafff82c90d80703b436dc5fcef749e9a")  # 1.7 RC.1
         if not f.is_file() or sha(f) not in trusted:
             raise ValueError("unexpected dependency: " + name)
         paths[name] = f
