@@ -12,7 +12,7 @@ PREVIOUS = {
     "mods/aenut-1.1.0-rc.1.jar": "a8da29be092ff8628e9737dccb8a612f878474d18bcf1535b076c0918cc4a1d2",
 }
 GT13 = "mods/gtnut-1.3.0-rc.1.jar"
-AE12 = "mods/aenut-1.2.0-rc.1.jar"
+AE12 = "mods/aenut-1.2.0-rc.2.jar"
 TARGETS = {
     "libraries/com/google/guava/guava/20.0/guava-20.0.jar": "36a666e3b71ae7f0f0dca23654b67e086e6c93d192f60ba5dfd5519db6c288c8",
     "libraries/com/gtnewhorizons/retrofuturabootstrap/retrofuturabootstrap/1.1.0/retrofuturabootstrap-1.1.0.jar": "717c3c2cb6a80ba28bb8e1b067c89855d8bfcb337fbb0da643c9fddabe9f9c77",
@@ -28,7 +28,7 @@ TARGETS = {
     "libraries/it/unimi/dsi/fastutil/8.5.18/fastutil-8.5.18.jar": "9094ae67d01d0ad246f886f11ad557fc2e79c72cbf3feed83e1512a8ae90a74a",
 }
 GT_NEW = "fc0e32a08da94ea9b054bb00aac8d0ee7b99ee9c5cd724bcdbb9eae3f40ae16d"
-AE_NEW = "82698de438c6c8fd41571040ba79eab6068086e6689a7528ea7992c1d6216d3a"
+AE_NEW = "d4aad02f3eea5841924a5166faad56d346db7639ab6c316b06220f0e75e57a39"
 
 
 def validate(files, patches, forbidden):

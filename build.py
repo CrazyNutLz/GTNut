@@ -55,6 +55,7 @@ def dependencies(args):
             trusted.add("117f79a5877828a4e86f9233272126d0c957e3a95dc2a7e5a37fa2fe5437d532")  # 1.6 RC.1
             trusted.add("b33f8a9400ca233c878e306cfb66092bafff82c90d80703b436dc5fcef749e9a")  # 1.7 RC.1
             trusted.add("96df54203b1f4d82e46943840876bf2facdfa5f6e92484d3bdb1dbf024b82ce6")  # 1.8 RC.1
+            trusted.add("95c547b4e323ee5f8ccabf148f442c839d7143815dc09aa6eb48121122641156")  # 1.8 RC.2
         if not f.is_file() or sha(f) not in trusted:
             raise ValueError("unexpected dependency: " + name)
         paths[name] = f
