@@ -15,7 +15,7 @@ import java.nio.file.Paths;
 @Mod(modid = "gtnut", name = "GTNut", version = GTNutMod.VERSION,
         acceptedMinecraftVersions = "[1.7.10]", acceptableRemoteVersions = "*")
 public final class GTNutMod {
-    public static final String VERSION = "1.2.0-dev.1";
+    public static final String VERSION = "1.2.0-dev.2";
     private Statistics stats;
 
     @Mod.EventHandler public void started(FMLServerStartedEvent event) {

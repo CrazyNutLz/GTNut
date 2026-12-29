@@ -62,6 +62,7 @@ public final class Compatibility {
         disableIfPresent(config, effective, "order", "gtnut-disable-order.flag");
         disableIfPresent(config, effective, "tesla", "gtnut-disable-tesla.flag");
         disableIfPresent(config, effective, "array", "gtnut-disable-array.flag");
+        disableIfPresent(config, effective, "compact", "gtnut-disable-compact.flag");
         disableIfPresent(config, effective, "stats", "gtnut-disable-stats.flag");
         if (Files.isRegularFile(config.resolve("gtnut-detail.flag"), LinkOption.NOFOLLOW_LINKS)) {
             effective.setProperty("gtnut.detail", "true");
@@ -82,12 +83,13 @@ public final class Compatibility {
         return "true".equals(settings.getProperty("gtnut." + key, "true"));
     }
 
-    // 1.1 extensions are independent of the five original measurement bits.
+    // The 1.1 and 1.2 extensions are independent of the five original measurement bits.
     static List<String> extensions(List<String> base, String gt, String uni, Properties settings) {
         if (!GT.equals(gt) || !UNI.equals(uni) || !enabled(settings, "enabled")
                 || !"21".equals(System.getProperty("java.specification.version"))) return base;
         List<String> result = new ArrayList<>(base);
         if (enabled(settings, "tesla")) result.add("TeslaRegistrationMixin");
+        if (enabled(settings, "compact")) result.add("CompactMixin");
         return result;
     }
 

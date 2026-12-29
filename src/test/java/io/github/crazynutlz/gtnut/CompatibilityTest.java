@@ -18,14 +18,17 @@ public final class CompatibilityTest {
                 "CableMixin", "DemandMixin", "MachineSlotsMixin", "RecipeBackendMixin", "RecipeQueryMixin",
                 "IngredientMixin", "LookupBranchMixin", "LookupFrameMixin", "LookupIteratorMixin"));
         var empty = Collections.<String>emptyList();
-        var onlyTesla = Collections.singletonList("TeslaRegistrationMixin");
-        assert Compatibility.extensions(empty, gt, uni, p).equals(onlyTesla);
+        var extensions = Arrays.asList("TeslaRegistrationMixin", "CompactMixin");
+        assert Compatibility.extensions(empty, gt, uni, p).equals(extensions);
         assert Compatibility.extensions(empty, gt + "0", uni, p).isEmpty();
         assert Compatibility.extensions(empty, gt, uni + "0", p).isEmpty();
         Path guards = Files.createTempDirectory("tesla-switch");
         Files.createFile(guards.resolve("gtnut-disable-tesla.flag"));
         var settings = Compatibility.switches(guards.toFile(), p);
-        assert Compatibility.extensions(empty, gt, uni, settings).isEmpty();
+        assert Compatibility.extensions(empty, gt, uni, settings).equals(Collections.singletonList("CompactMixin"));
+        Files.createFile(guards.resolve("gtnut-disable-compact.flag"));
+        assert Compatibility.extensions(empty, gt, uni, Compatibility.switches(guards.toFile(), p)).isEmpty();
+        Files.delete(guards.resolve("gtnut-disable-compact.flag"));
         assert Compatibility.select(true, gt, uni, settings).size() == 9;
         Files.delete(guards.resolve("gtnut-disable-tesla.flag"));
         assert Compatibility.supportsArray(gt, uni, Compatibility.TST, p);
@@ -36,7 +39,7 @@ public final class CompatibilityTest {
         Files.createFile(guards.resolve("gtnut-disable-array.flag"));
         var noArray = Compatibility.switches(guards.toFile(), p);
         assert !Compatibility.supportsArray(gt, uni, Compatibility.TST, noArray);
-        assert Compatibility.extensions(empty, gt, uni, noArray).equals(onlyTesla);
+        assert Compatibility.extensions(empty, gt, uni, noArray).equals(extensions);
         Files.delete(guards.resolve("gtnut-disable-array.flag"));
         Files.delete(guards);
         String java = System.getProperty("java.specification.version");
