@@ -8,6 +8,10 @@ import zipfile
 from check_delta import GT, UNI
 
 FIXED = {
+    "tesla": ("tectech/mechanics/tesla/", "tectech/thing/metaTileEntity/single/MTETeslaCoil",
+              "gregtech/api/metatileentity/implementations/MTEBasicBatteryBuffer",
+              "gregtech/api/metatileentity/CommonBaseMetaTileEntity",
+              "gregtech/api/metatileentity/BaseMetaTileEntity", "gregtech/api/metatileentity/BaseTileEntity"),
     "power": ("gregtech/api/graphs/", "gregtech/api/metatileentity/implementations/MTECable",
               "gregtech/api/metatileentity/BaseMetaPipeEntity", "gregtech/api/interfaces/tileentity/IEnergyConnected"),
     "slots": ("gregtech/api/metatileentity/CommonMetaTileEntity", "gregtech/common/covers/",

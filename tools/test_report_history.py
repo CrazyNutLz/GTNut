@@ -38,7 +38,7 @@ def test():
         a, b = 1000000, 2000000
         boot = ["1.0.0-rc.5", a, a+48000, "history", 31, 1200, "true", "true", 10]
         write(mod/"runs-v1.2.csv", RUN, boot)
-        write(mod/"runs-v1.csv", RUN, ["1.0.0-rc.5", b, b+49000, "detail", 31, 1200, "true", "true", 10])
+        write(mod/"runs-v1.csv", RUN, ["1.1.0-rc.1", b, b+49000, "detail", 31, 1200, "true", "true", 10])
         write(core/"ticks-7.csv", TICK, tick(a, 1), tick(a, 2, 20, delay=380))
         write(core/"ticks-0.csv", TICK, tick(a, 4, 15), tick(b, 1, 12))
         raw = [a+65000, a+50000, 300, 300, "worlds", 50000, "RUNNABLE", "-",
@@ -99,6 +99,7 @@ def test():
         write(core/"ticks-1.csv", TICK, tick(a, 3))
         write(core/"samples-2.csv", SAMPLE, raw, raw)
         reject(root)
+    assert category("io.github.crazynutlz.aenut.FlatPort#ascending:52") == "AE"
     assert category("gregtech.api.metatileentity.implementations.MTEBasicTank#onPreTick:41") == "GT/储罐预更新"
     assert category("gregtech.api.metatileentity.BaseMetaTileEntity#updateAvgEUIO:1") == "GT/平均能量统计"
     assert category("gregtech.api.recipe.lookup.GTRecipeLookup#next:91") == "GT/配方索引"

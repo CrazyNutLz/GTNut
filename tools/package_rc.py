@@ -31,7 +31,7 @@ def checksums(files):
 
 
 def package(out, digest):
-    require(re.fullmatch(r"1\.0\.0-rc\.[1-9]\d*", VERSION), "only an RC can be packaged")
+    require(re.fullmatch(r"1\.1\.0-rc\.[1-9]\d*", VERSION), "only an RC can be packaged")
     require(not git("status", "--porcelain=v1"), "uncommitted work")
     require(GT == DEPS["gt"][1] and UNI == DEPS["uni"][1], "release dependency mismatch")
     revision = git("rev-parse", "HEAD").decode().strip()
@@ -55,6 +55,7 @@ def package(out, digest):
         "MachineSlots", "RecipeBackend", "RecipeQuery"))
     accepted.update(name.replace("mixin/", "mixin/Trace") for name in tuple(accepted)
                     if name.startswith("mixin/") and name != "mixin/RecipeBackendMixin")
+    accepted.add("mixin/TeslaRegistrationMixin")
     allowed.update(PKG + "/" + name + ".class" for name in accepted)
     with zipfile.ZipFile(f) as z:
         require(z.testzip() is None and set(z.namelist()) == allowed and len(z.namelist()) == len(allowed),

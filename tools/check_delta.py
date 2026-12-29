@@ -50,7 +50,7 @@ def read_catalog(path):
 
 
 def compare(plain, patched, archive, expected):
-    require(re.fullmatch(r"GTNut-1\.0\.0-rc\.[1-9]\d*\.jar", archive)
+    require(re.fullmatch(r"GTNut-1\.[01]\.0-rc\.[1-9]\d*\.jar", archive)
             and re.fullmatch(r"[0-9a-f]{64}", expected), "use a sealed RC copy of this checker")
     for name, sha in (("gregtech-5.09.54.265.jar", GT), ("+unimixins-all-1.7.10-0.3.1.jar", UNI)):
         require(plain.get("mods/" + name) == sha and list(plain.values()).count(sha) == 1,

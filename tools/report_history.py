@@ -57,7 +57,7 @@ def runs(root):
     for r in rows(root / "GTNut", names, RUN, 64 * 1024):
         for key in ("jvmStartMs", "sessionMs", "mask", "tickReport", "hotSampleSeconds"):
             r[key] = int(r[key])
-        if not (re.fullmatch(r"1\.0\.0-(?:rc|dev)\.[1-9]\d*", r["version"])
+        if not (re.fullmatch(r"1\.[01]\.0-(?:rc|dev)\.[1-9]\d*", r["version"])
                 and r["mode"] in ("history", "detail", "compare") and 0 < r["mask"] <= 31
                 and r["tickHistory"] in ("true", "false") and r["stallWatch"] in ("true", "false")
                 and 0 < r["jvmStartMs"] <= r["sessionMs"]):
@@ -105,7 +105,7 @@ def category(frames):
             if "recipe" in frame or "gtnut$first" in frame:
                 return "GT/配方"
             return "GT/其他"
-        if frame.startswith(("appeng.", "ae2.", "extracells.")):
+        if frame.startswith(("appeng.", "ae2.", "extracells.", "io.github.crazynutlz.aenut.")):
             return "AE"
         if ".lighting." in frame:
             return "照明"
@@ -240,7 +240,7 @@ def stall_paths(stacks):
             ("等候异步结果", ("java.util.concurrent.CompletableFuture#get:", "java.util.concurrent.FutureTask#get:")),
             ("GT 机器", ("BaseMetaTileEntity#updateEntity:",)),
             ("GT 输电", ("MTECable#transferElectricity:",)),
-            ("AE", ("appeng.",))
+            ("AE", ("appeng.", "io.github.crazynutlz.aenut."))
         ):
             if any(k in frames for k in keys):
                 paths[name].add(int(row["id"]))
