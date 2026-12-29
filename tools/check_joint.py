@@ -10,7 +10,7 @@ from check_delta import GT, UNI, read_catalog, require
 OLD = "mods/gtnut-1.0.0-rc.5.jar"
 PRIOR = "d6ca7ee5ba72d0f8599d9fd5a79828b3d710bdf75cf772537a6bea708eb3cf04"
 GT11 = "mods/gtnut-1.1.0-rc.1.jar"
-AE10 = "mods/aenut-1.0.0-rc.1.jar"
+AE10 = "mods/aenut-1.0.0-rc.2.jar"
 TARGETS = {
     "mods/gregtech-5.09.54.265.jar": GT,
     "mods/+unimixins-all-1.7.10-0.3.1.jar": UNI,
