@@ -42,7 +42,7 @@ def sha(file):
 def parser():
     p = argparse.ArgumentParser()
     p.add_argument("--kit", type=Path, required=True, help="development copy with mods and libraries")
-    p.add_argument("--core", type=Path, required=True, help="verified Crucible Nut 1.5.0 or 1.6.0 RC.1 JAR")
+    p.add_argument("--core", type=Path, required=True, help="verified Crucible Nut 1.5, 1.6 or 1.7 RC.1 JAR")
     return p
 
 

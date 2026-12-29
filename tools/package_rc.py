@@ -10,6 +10,7 @@ import sys
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT))
 from build import VERSION, OUT, PKG, sha
 from check_delta import GT, UNI
@@ -31,7 +32,7 @@ def checksums(files):
 
 
 def package(out, digest):
-    require(re.fullmatch(r"1\.1\.0-rc\.[1-9]\d*", VERSION), "only an RC can be packaged")
+    require(re.fullmatch(r"1\.2\.0-rc\.[1-9]\d*", VERSION), "expected a 1.2 RC")
     require(not git("status", "--porcelain=v1"), "uncommitted work")
     require(GT == DEPS["gt"][1] and UNI == DEPS["uni"][1], "release dependency mismatch")
     revision = git("rev-parse", "HEAD").decode().strip()
@@ -55,7 +56,8 @@ def package(out, digest):
         "MachineSlots", "RecipeBackend", "RecipeQuery"))
     accepted.update(name.replace("mixin/", "mixin/Trace") for name in tuple(accepted)
                     if name.startswith("mixin/") and name != "mixin/RecipeBackendMixin")
-    accepted.add("mixin/TeslaRegistrationMixin")
+    accepted.update(("mixin/TeslaRegistrationMixin", "mixin/EmptyArraySlotMixin",
+                     "mixin/CompactMixin", "CompactRange"))
     allowed.update(PKG + "/" + name + ".class" for name in accepted)
     with zipfile.ZipFile(f) as z:
         require(z.testzip() is None and set(z.namelist()) == allowed and len(z.namelist()) == len(allowed),
@@ -68,12 +70,10 @@ def package(out, digest):
     base = "GTNut-" + VERSION + "-" + revision[:7]
     pkg = {"安装文件/" + f.name: f.read_bytes()}
     require(hashlib.sha256(pkg["安装文件/" + f.name]).hexdigest() == digest, "archive changed")
-    for name in ("check_delta", "review_update"):
-        text = (ROOT / "tools" / (name + ".py")).read_text("utf-8")
-        pkg["检查工具/" + name + ".py"] = text.replace("@ARCHIVE@", f.name).replace("@SHA256@", digest).encode()
-    for name in ("report_stats.py", "report_history.py"):
+    # Keep the shared inventory parser unsealed. Nut15 approval is not a 1.7 deployment check.
+    for name in ("check_delta.py", "review_update.py", "report_stats.py", "report_history.py"):
         pkg["检查工具/" + name] = (ROOT / "tools" / name).read_bytes()
-    for name in ("试运行说明", "验证报告", "更新兼容", "性能统计"):
+    for name in ("1.2试运行", "1.2研发", "性能统计"):
         pkg[name + ".md"] = (ROOT / "docs" / (name + ".md")).read_bytes()
     pkg["BUILD.txt"] = (f.name + "\nGit " + revision + "\nSHA-256 " + digest + "\n").encode()
     pkg["SHA256SUMS.txt"] = checksums(pkg)

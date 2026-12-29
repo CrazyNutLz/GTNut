@@ -3,8 +3,10 @@ import argparse
 import hashlib
 from pathlib import Path
 import re
+import sys
 import zipfile
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_delta import GT, UNI
 
 TST = "fe77b83ad87cac816e820908ed9a0b580f70f387a4103ea1cdce0535136aa530"
