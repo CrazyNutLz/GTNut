@@ -50,8 +50,7 @@ if __name__ == "__main__":
     args = parser().parse_args()
     jar = build(args)
     deps = dependencies(args)
-    targets = {"tectech.mechanics.tesla.ITeslaConnectable$TeslaUtil": "TeslaRegistrationMixin",
-               "gregtech.api.metatileentity.BaseMetaTileEntity": "MachineDispatchMixin"}
+    targets = {"tectech.mechanics.tesla.ITeslaConnectable$TeslaUtil": "TeslaRegistrationMixin"}
     for layer in ("base", "17"):
         print("Layer", layer, flush=True)
         with tempfile.TemporaryDirectory(dir=OUT) as folder:

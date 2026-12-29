@@ -7,7 +7,7 @@ import java.util.zip.ZipFile;
 import static org.objectweb.asm.Opcodes.*;
 
 /** No game runtime. Exercise the real coil lifecycle methods on a test
- * battery shell and the two woven virtual call sites on an isolated host. */
+ * battery shell in an isolated process. */
 public final class Projection {
     static ClassNode load(byte[] bytes) {
         ClassNode c = new ClassNode();
@@ -33,20 +33,5 @@ public final class Projection {
             target.methods.addAll(selected);
             write(target);
         }
-        String host = "gregtech/api/metatileentity/BaseMetaTileEntity.class";
-        var base = load(Files.readAllBytes(Path.of(host)));
-        var shell = load(Files.readAllBytes(Path.of("Host.class")));
-        shell.name = base.name;
-        shell.methods.removeIf(m -> !m.name.equals("<init>"));
-        for (var m : base.methods) {
-            if (m.name.equals("doPreTick") || m.name.equals("doPostTick")) {
-                m.access = ACC_PUBLIC;
-                shell.methods.add(m);
-            } else if (m.name.contains("gtnut$")) {
-                shell.methods.add(m);
-            }
-        }
-        if (shell.methods.size() != 5) throw new AssertionError("missing dispatch redirects");
-        write(shell);
     }
 }

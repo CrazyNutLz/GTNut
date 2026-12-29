@@ -1,6 +1,4 @@
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
-import gregtech.api.metatileentity.*;
-import gregtech.api.metatileentity.implementations.*;
 import net.minecraft.world.World;
 import net.minecraft.nbt.NBTTagCompound;
 import tectech.mechanics.tesla.ITeslaConnectable.TeslaUtil;
@@ -69,44 +67,14 @@ public final class Checks {
         a.onRemoval();
     }
 
-    static void dispatch() {
-        var tile = new BaseMetaTileEntity();
-        var sentinel = new IllegalStateException("sentinel");
-        MetaTileEntity[] machines = {new MetaTileEntity(), new MTEBasicTank(), new MTEBasicMachine(),
-                new MTEMultiBlockBase(), new MTEBasicMachine() {
-                    @Override public void onPreTick(IGregTechTileEntity t, long n) {
-                        super.onPreTick(t, -n);
-                    }
-                    @Override public void onPostTick(IGregTechTileEntity t, long n) {
-                        if (n == 0) throw sentinel;
-                        super.onPostTick(t, -n);
-                    }
-                }};
-        for (int i = 0; i < 10000; i++) {
-            int k = i % machines.length;
-            var machine = machines[k];
-            tile.mMetaTileEntity = machine;
-            tile.mTickTimer = 123L * i;
-            long pre = machine.pre, post = machine.post;
-            tile.doPreTick();
-            tile.doPostTick();
-            long delta = k == 4 ? -tile.mTickTimer : tile.mTickTimer;
-            assert machine.machine == tile && machine.pre == pre + delta && machine.post == post + delta;
-        }
-        tile.mTickTimer = 0;
-        try { tile.doPostTick(); throw new AssertionError(); }
-        catch (IllegalStateException e) { assert e == sentinel; }
-    }
-
     public static void main(String[] args) {
         boolean patched = args[0].equals("patched");
-        dispatch();
         for (int i = 0; i < 32; i++) {
             for (boolean bound : new boolean[]{false, true})
                 for (int dim : new int[]{42, -1})
                     for (int distance : new int[]{1, 3, 20, 21})
                         network(patched, bound, dim, distance);
         }
-        System.out.println("PASS " + args[0] + " 512 Tesla lifecycles including original failure controls, 10000 dispatch pairs");
+        System.out.println("PASS " + args[0] + " 512 Tesla lifecycles including original failure controls");
     }
 }

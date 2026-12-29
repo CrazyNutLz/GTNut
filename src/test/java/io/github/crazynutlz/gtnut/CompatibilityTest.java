@@ -17,9 +17,22 @@ public final class CompatibilityTest {
         assert Compatibility.select(true, gt, uni, p).equals(Arrays.asList(
                 "CableMixin", "DemandMixin", "MachineSlotsMixin", "RecipeBackendMixin", "RecipeQueryMixin",
                 "IngredientMixin", "LookupBranchMixin", "LookupFrameMixin", "LookupIteratorMixin"));
+        var empty = Collections.<String>emptyList();
+        var onlyTesla = Collections.singletonList("TeslaRegistrationMixin");
+        assert Compatibility.extensions(empty, gt, uni, p).equals(onlyTesla);
+        assert Compatibility.extensions(empty, gt + "0", uni, p).isEmpty();
+        assert Compatibility.extensions(empty, gt, uni + "0", p).isEmpty();
+        Path guards = Files.createTempDirectory("tesla-switch");
+        Files.createFile(guards.resolve("gtnut-disable-tesla.flag"));
+        var settings = Compatibility.switches(guards.toFile(), p);
+        assert Compatibility.extensions(empty, gt, uni, settings).isEmpty();
+        assert Compatibility.select(true, gt, uni, settings).size() == 9;
+        Files.delete(guards.resolve("gtnut-disable-tesla.flag"));
+        Files.delete(guards);
         String java = System.getProperty("java.specification.version");
         try {
             System.setProperty("java.specification.version", "17");
+            assert Compatibility.extensions(empty, gt, uni, p).isEmpty();
             assert Collections.disjoint(Compatibility.select(true, gt, uni, p),
                     Arrays.asList("RecipeBackendMixin", "RecipeQueryMixin"));
         } finally {
@@ -33,6 +46,7 @@ public final class CompatibilityTest {
         assert Compatibility.digest(new File("not-an-input.jar")).isEmpty();
         for (String other : new String[]{"false", "True", "1", "true ", ""}) {
             p.setProperty("gtnut.enabled", other);
+            assert Compatibility.extensions(empty, gt, uni, p).isEmpty();
             assert Compatibility.select(true, gt, uni, p).isEmpty();
         }
         p.clear();

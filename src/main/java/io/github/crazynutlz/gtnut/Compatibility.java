@@ -59,7 +59,6 @@ public final class Compatibility {
         disableIfPresent(config, effective, "recipes", "gtnut-disable-recipes.flag");
         disableIfPresent(config, effective, "order", "gtnut-disable-order.flag");
         disableIfPresent(config, effective, "tesla", "gtnut-disable-tesla.flag");
-        disableIfPresent(config, effective, "dispatch", "gtnut-disable-dispatch.flag");
         disableIfPresent(config, effective, "stats", "gtnut-disable-stats.flag");
         if (Files.isRegularFile(config.resolve("gtnut-detail.flag"), LinkOption.NOFOLLOW_LINKS)) {
             effective.setProperty("gtnut.detail", "true");
@@ -85,8 +84,7 @@ public final class Compatibility {
         if (!GT.equals(gt) || !UNI.equals(uni) || !enabled(settings, "enabled")
                 || !"21".equals(System.getProperty("java.specification.version"))) return base;
         List<String> result = new ArrayList<>(base);
-        if ("true".equals(settings.getProperty("gtnut.tesla"))) result.add("TeslaRegistrationMixin");
-        if ("true".equals(settings.getProperty("gtnut.dispatch"))) result.add("MachineDispatchMixin");
+        if (enabled(settings, "tesla")) result.add("TeslaRegistrationMixin");
         return result;
     }
 
