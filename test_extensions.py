@@ -16,7 +16,7 @@ def run(tmp, cp, name, *args):
                     os.pathsep.join(map(str, cp)), name, *map(str, args)], cwd=tmp, check=True)
 
 
-def weave(tmp, jar, deps, kit, mod, targets, layer="base"):
+def weave(tmp, jar, deps, kit, mod, targets, layer="base", extra=()):
     libs = kit.resolve() / "libraries"
 
     def library(name):
@@ -27,6 +27,7 @@ def weave(tmp, jar, deps, kit, mod, targets, layer="base"):
           for k in ("", "-tree", "-util", "-analysis", "-commons")],
           *[library(k) for k in ("launchwrapper-1.12", "jopt-simple-4.5", "guava-17.0",
           "gson-2.14.0", "commons-io-2.18.0", "fastutil-8.5.18")], deps["mc"]]
+    cp.extend(extra)
     compile_java(tmp, [SRC / "WeaveExtensions.java", SRC / "Projection.java"], cp, release=17)
     with zipfile.ZipFile(deps[mod]) as z:
         for cls in targets:
@@ -43,7 +44,7 @@ def weave(tmp, jar, deps, kit, mod, targets, layer="base"):
     for i, resource in enumerate(("mixins.gtnhmixins.json", "mixingasm.mixin.json")):
         (tmp / resource).write_text(json.dumps({"package": "fixture.early" + str(i),
                                                 "minVersion": "0.8", "mixins": []}), "utf-8")
-    run(tmp, cp, "WeaveExtensions", tmp, jar, deps[mod], deps["mc"])
+    run(tmp, cp, "WeaveExtensions", tmp, jar, deps[mod], deps["mc"], *extra)
     return cp
 
 if __name__ == "__main__":

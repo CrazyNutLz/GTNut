@@ -34,6 +34,19 @@ public final class CompatibilityTest {
         Path wrFlag = Files.createFile(guards.resolve("gtnut-disable-frequency.flag"));
         assert !Compatibility.supportsFrequency(gt, uni, Compatibility.WR, Compatibility.switches(guards.toFile(), wr));
         Files.delete(wrFlag);
+        Properties oc = new Properties();
+        assert !Compatibility.supportsOcSweep(gt, uni, Compatibility.OC, oc);
+        oc.setProperty("gtnut.ocSweep", "true");
+        assert Compatibility.supportsOcSweep(gt, uni, Compatibility.OC, oc) == OcSweep.available();
+        assert !Compatibility.supportsOcSweep(gt, uni, "", oc);
+        assert !Compatibility.supportsOcSweep(gt, uni, Compatibility.OC + "x", oc);
+        assert !Compatibility.supportsOcSweep(gt, uni + "x", Compatibility.OC, oc);
+        assert !Compatibility.supportsOcSweep(gt + "x", uni, Compatibility.OC, oc);
+        Path ocFlag = Files.createFile(guards.resolve("gtnut-disable-oc-sweep.flag"));
+        assert !Compatibility.supportsOcSweep(gt, uni, Compatibility.OC, Compatibility.switches(guards.toFile(), oc));
+        Files.delete(ocFlag);
+        oc.setProperty("gtnut.enabled", "false");
+        assert !Compatibility.supportsOcSweep(gt, uni, Compatibility.OC, oc);
         wr.setProperty("gtnut.enabled", "false");
         assert !Compatibility.supportsFrequency(gt, uni, Compatibility.WR, wr);
         for (String name : Arrays.asList("recipes", "streams")) {

@@ -42,6 +42,11 @@ public final class GTNut implements ILateMixinLoader {
                 mixins = new ArrayList<>(mixins);
                 mixins.add("FrequencyReadMixin");
             }
+            String oc = optionalSource(mods, "OpenComputers", "true".equals(settings.getProperty("gtnut.ocSweep")));
+            if (Compatibility.supportsOcSweep(gt, uni, oc, settings)) {
+                mixins = new ArrayList<>(mixins);
+                mixins.add("OcSweepMixin");
+            }
             System.out.println("[GTNut] " + GTNutMod.VERSION + " GT=" + mod.getVersion()
                     + " knownGT=" + Compatibility.GT.equals(gt) + " knownLoader=" + Compatibility.UNI.equals(uni)
                     + " knownTST=" + Compatibility.TST.equals(tst) + " selected=" + mixins);
