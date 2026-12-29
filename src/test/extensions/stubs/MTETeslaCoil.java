@@ -9,11 +9,12 @@ import java.util.HashSet;
 
 public class MTETeslaCoil extends MTEBasicBatteryBuffer implements ITeslaConnectable {
     public boolean receiver;
+    private int transferRadius = 20;
     private final Multimap<Integer, ITeslaConnectableSimple> targets = ArrayListMultimap.create();
     private final HashSet<ThaumSpark> sparks = new HashSet<>();
     public Multimap<Integer, ITeslaConnectableSimple> getTeslaNodeMap() { return targets; }
     public HashSet<ThaumSpark> getSparkList() { return sparks; }
-    public byte getTeslaTransmissionCapability() { return 1; }
+    public byte getTeslaTransmissionCapability() { throw new AssertionError(); }
     public byte getTeslaReceptionCapability() { return 1; }
     public int getTeslaTransmissionRange() { return 20; }
     public boolean isOverdriveEnabled() { return false; }

@@ -31,8 +31,16 @@ public final class Checks {
         node.onFirstTick(node.host);
     }
 
-    static void network(boolean patched, boolean bound, int dimension, int distance) {
-        var a = coil(0, null);
+    // The original route checks the sender's own capabilities. A small coil (2/1)
+    // cannot transmit to a peer. Simulate a compatible origin (tower profile 1/0)
+    // separately, keeping the tested load, receiver and route from the real jar.
+    static final class Sender extends MTETeslaCoil {
+        public byte getTeslaTransmissionCapability() { return 1; }
+        public byte getTeslaReceptionCapability() { return 0; }
+    }
+    static void network(boolean patched, boolean bound, int dimension, int distance, boolean eligible) {
+        MTETeslaCoil a = eligible ? new Sender() : new MTETeslaCoil();
+        a.host = new Tile(0, null);
         load(a, 500);
         start(a, 42);
         var b = coil(distance, bound ? dimension : null);
@@ -48,12 +56,13 @@ public final class Checks {
         assert b.energy == 11;
         start(b, dimension);
         boolean near = dimension == 42 && distance <= 20;
-        assert b.getTeslaNodeMap().size() == (near ? 1 : 0);
-        assert a.getTeslaNodeMap().size() == (near && !npe ? 1 : 0);
+        assert b.getTeslaTransmissionCapability() == 2 && b.getTeslaReceptionCapability() == 1;
+        assert b.getTeslaNodeMap().isEmpty();
+        assert a.getTeslaNodeMap().size() == (eligible && near && !npe ? 1 : 0);
         start(b, dimension);
         load(b, 11);
         var transfer = TeslaUtil.powerTeslaNodeMap(a);
-        boolean deliver = near && !npe;
+        boolean deliver = eligible && near && !npe;
         assert transfer.size() == (deliver ? 1 : 0);
         assert a.energy == (deliver ? 468 : 500);
         assert b.energy == (deliver ? 43 - distance : 11);
@@ -73,8 +82,9 @@ public final class Checks {
             for (boolean bound : new boolean[]{false, true})
                 for (int dim : new int[]{42, -1})
                     for (int distance : new int[]{1, 3, 20, 21})
-                        network(patched, bound, dim, distance);
+                        for (boolean eligible : new boolean[]{false, true})
+                            network(patched, bound, dim, distance, eligible);
         }
-        System.out.println("PASS " + args[0] + " 512 Tesla lifecycles including original failure controls");
+        System.out.println("PASS " + args[0] + " 1024 Tesla lifecycles including original failure controls");
     }
 }

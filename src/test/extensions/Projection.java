@@ -26,7 +26,9 @@ public final class Projection {
         try (ZipFile z = new ZipFile(args[0])) {
             String entry = args[1].equals("base") ? coil : "META-INF/versions/" + args[1] + "/" + coil;
             var source = load(z.getInputStream(z.getEntry(entry)).readAllBytes());
-            var names = Set.of("loadNBTData", "onFirstTick", "onRemoval", "getTeslaPosition", "getTeslaDimension");
+            var names = Set.of("loadNBTData", "onFirstTick", "onRemoval", "getTeslaPosition", "getTeslaDimension",
+                    "getTeslaTransmissionCapability", "getTeslaReceptionCapability",
+                    "getTeslaTransmissionRange", "getTeslaReceptionCoefficient");
             target.methods.removeIf(m -> names.contains(m.name));
             var selected = source.methods.stream().filter(m -> names.contains(m.name)).toList();
             if (selected.size() != names.size()) throw new AssertionError("lifecycle changed");
