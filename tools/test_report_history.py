@@ -5,7 +5,7 @@ import io
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from report_history import RUN, TICK, STALL, SAMPLE, collect, report, summarize, category
+from report_history import RUN, TICK, STALL, SAMPLE, collect, report, summarize, category, quiet_tail_ms
 
 
 def write(path, columns, *rows):
@@ -72,6 +72,29 @@ def test():
             report(result)
         text = stream.getvalue()
         assert "secret" not in text and "history" in text and "detail" in text and "15.000" in text
+        assert "slowCaptures" not in text
+        # A single long silence is not an assertion about the cause.
+        write(core/"ticks-0.csv", TICK, *(tick(a, n) for n in range(3, 7)), tick(b, 1, 12))
+        quiet = collect(root)
+        active = quiet[0][a+48000]
+        assert quiet_tail_ms(active) == 300000
+        assert quiet_tail_ms({**active, "mark": None}) == 0
+        for key, value in [("mode", "detail"), ("stallWatch", "false"),
+                           ("hotSampleSeconds", 0), ("hotSampleSeconds", 20)]:
+            assert not quiet_tail_ms({**active, "mark": {**active["mark"], key: value}})
+        assert not quiet_tail_ms({**active, "ticks": active["ticks"][2:]})
+        assert not quiet_tail_ms({**active, "ticks": active["ticks"][:1] + active["ticks"][2:]})
+        assert not quiet_tail_ms({**active, "ticks": [{**active["ticks"][-1], "spanMs": 600000}]})
+        assert not quiet_tail_ms({**active, "samples": [{"id": 1201}]})
+        assert quiet_tail_ms({**active, "samples": [{"id": 1200}]}) == 300000
+        assert quiet_tail_ms({**active, "samples": []}) == 360000
+        assert not quiet_tail_ms({**active, "samples": [{"id": 5700}, {"id": 300}]})
+        stream = io.StringIO()
+        with contextlib.redirect_stdout(stream):
+            report(quiet)
+        assert stream.getvalue().count("slowCaptures") == 1 and "secret" not in stream.getvalue()
+        assert "300 秒" in stream.getvalue() and "先累计更长时间" not in stream.getvalue()
+        write(core/"ticks-0.csv", TICK, tick(a, 4, 15), tick(b, 1, 12))
         subset, _, _ = collect(root, 1, 2)
         assert len(subset) == 1 and not subset[a+48000]["samples"]
         assert not subset[a+48000]["tail"]
@@ -106,7 +129,7 @@ def test():
     assert category("java.util.Random#next:41|gregtech.test.MTECable#transferElectricity:100") == "GT/输电"
     assert category("gregtech.api.metatileentity.BaseMetaTileEntity#gtnut$needsEnergy:12") == "GT/需求"
     print("PASS rotated core and GTNut history, time ranges, weighted ordinary MSPT, "
-          "mixed sessions, missing markers, ambiguity, privacy, malformed/duplicate windows")
+          "mixed sessions, missing markers, quiet tail, ambiguity, privacy, malformed/duplicate windows")
 
 
 if __name__ == "__main__":

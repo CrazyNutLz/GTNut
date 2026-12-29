@@ -276,6 +276,35 @@ def summarize(group):
                 stall_drops=max((int(r["dropped"]) for r in group["stalls"]), default=0))
 
 
+def quiet_tail_ms(group):
+    """Count complete consecutive windows without a matched periodic sample.
+
+    Successful captures are written only in selected phases. Missing rows can
+    also mean coverage gaps, rotation, idle time or expensive captures. Never
+    infer suspension, a hot path, or actual sampling cost from their absence.
+    """
+    mark = group["mark"]
+    if not mark or mark["mode"] != "history" or mark["stallWatch"] != "true":
+        return 0
+    seconds = mark["hotSampleSeconds"]
+    if not 5 <= seconds <= 300:
+        return 0
+    last = max((int(row["id"]) for row in group["samples"]), default=0)
+    rows = group["ticks"]
+    expected = rows[-1]["window"]
+    duration = 0
+    windows = 0
+    for row in reversed(rows):
+        if row["window"] != expected or last > (expected - 1) * row["ticks"]:
+            break
+        duration += row["spanMs"]
+        windows += 1
+        expected -= 1
+    if windows < 2 or duration < max(300000, 30000 * seconds):
+        return 0
+    return duration
+
+
 def report(result):
     selected, unmatched, unused = result
     print(f"未匹配到窗口的启动标记 {unused}，范围外或无法关联的采样 {unmatched['samples']} 条、卡顿记录 {unmatched['stalls']} 条。")
@@ -324,6 +353,11 @@ def report(result):
         if mark and mark["mode"] == "history":
             if mark["stallWatch"] != "true" or not 5 <= mark["hotSampleSeconds"] <= 300:
                 print("启动参数未开启普通栈采样。")
+            elif quiet_ms := quiet_tail_ms(group):
+                print(f"所选完整窗口末段约 {quiet_ms/1000:.0f} 秒未匹配到普通栈，期间热点未知。"
+                      "请核对时间范围、轮转文件、阶段覆盖和对应启动日志中的 "
+                      "[NutStall] unavailable=periodic reason=slowCaptures。"
+                      "仅凭缺样不能判定保护触发，不能把这段计作零开销。")
             elif len(group["samples"]) < 100:
                 print("本段普通栈样本不足 100 条，先累计更长时间。")
     print("普通刻从舍入后的总耗时中扣除完整保存刻。窗口分位数不能合成全程分位数。栈样本只能提示热点，不能换算命中率或节省时间。")
