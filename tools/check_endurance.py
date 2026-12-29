@@ -52,8 +52,12 @@ def levels_after_install(seed, world, version):
     # The core-only raw comparator expects the same mod set in every file.
     # Validate the one allowed versioned change against the seed, then check
     # all 512 active/previous records against the current authoritative lists.
-    require(version in (None, "1.0.0-rc.2", "1.0.0-rc.4", "1.0.0-rc.5"), "unknown test candidate")
-    check_world.all_levels(seed, seed, world, version, None)
+    prior = None
+    if isinstance(version, dict):
+        prior = {b"gtnut": b"1.0.0-rc.5"}
+    else:
+        require(version in (None, "1.0.0-rc.2", "1.0.0-rc.4", "1.0.0-rc.5"), "unknown test candidate")
+    check_world.all_levels(seed, seed, world, version, prior)
     worlds = [f"PERSONAL_DIM_{d}" for d in range(1100, 1356)]
     levels = [world / d / name for d in worlds for name in ("level.dat", "level.dat_old")]
     current = world / "level.dat"
@@ -80,7 +84,14 @@ def verify(folder, seed, log, version=None):
             "incomplete endurance case")
     require(re.findall(r"GTNutCycle step=(\d+) planned=(\d+)", log)
             == [(str(n), str(32 + 8 * n)) for n in range(1, 16)], "missing replenishment cycle")
-    first = check_ae_budget.check(log, observe=True, endurance=True)
+    import level_check
+    import check_world
+    _, mappings = level_check.parse_items(level_check.unpack(seed / "World/level.dat"))
+    times = {check_world.load(seed / "World" / f"PERSONAL_DIM_{1100 + d}", mappings)[b"Data"][b"Time"]
+             for d in range(16)}
+    require(len(times) == 1, "different seed clocks")
+    seed_clock, = times
+    first = check_ae_budget.check(log, observe=True, endurance=True, seed_clock=seed_clock)
     world = folder / "World"
     require(not list(world.rglob("level.dat_new")), "unfinished level rotation")
     levels = levels_after_install(seed / "World", world, version)
@@ -104,6 +115,6 @@ def verify(folder, seed, log, version=None):
             units = 4 * 131072 - 16 * (8 * d + j) - 6
             # Unlike a world-save callback, plugin disable observes the completed
             # server-end AE tick. Account for that final idle debit as well.
-            require(actual == 16000000 - 10 * units - (tag[b"LastUpdate"] - 3289 - 810 + 1) * 87.34375,
+            require(actual == 16000000 - 10 * units - (tag[b"LastUpdate"] - seed_clock - 810 + 1) * 87.34375,
                     "AE stop charge")
     return dict(levels=levels, chunks=chunks, lines=lines, blast=168, first=first, made=lines * 152)

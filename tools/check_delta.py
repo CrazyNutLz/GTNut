@@ -27,12 +27,12 @@ def digest(entries, group):
     return f"{group} {len(members)} {h.hexdigest()}"
 
 
-def read_catalog(path):
+def read_catalog(path, *, header=HEADER):
     require(path.is_file() and path.stat().st_size <= 16 * 1024 * 1024, "invalid input size")
     data = path.read_bytes()
     text = data.decode("utf-16" if data.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8-sig")
     lines = text.splitlines()
-    require(len(lines) >= 8 and lines[0] == HEADER and lines[4] == MARKER, "expected full inventory output")
+    require(len(lines) >= 8 and lines[0] == header and lines[4] == MARKER, "expected full inventory output")
     result = {}
     for line in lines[5:]:
         match = re.fullmatch(r"([0-9a-f]{64}) ((?:mods|plugins|libraries)/.+\.jar)", line)

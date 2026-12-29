@@ -8,7 +8,32 @@ def require(ok, what):
         raise ValueError(what)
 
 
+def validate_joint(origin, current, version):
+    # Only the two exact version markers may change. The joint seed already
+    # contains GTNut 1.0 RC.5. Include all other FML fields and list order.
+    ids = {b"gtnut", b"aenut"}
+
+    def markers(data):
+        return [row for row in data[b"ModList"] if row[b"ModId"] in ids]
+
+    def without_markers(data):
+        return {**data, b"ModList": [row for row in data[b"ModList"] if row[b"ModId"] not in ids]}
+
+    old = {b"ModId": b"gtnut", b"ModVersion": b"1.0.0-rc.5"}
+    require(len(origin[b"ModList"]) == 302 and markers(origin) == [old], "unexpected joint seed")
+    require(set(version) in ({b"gtnut"}, ids), "unexpected companion IDs")
+    for mod, value in version.items():
+        pattern = rb"1\.1\.0-" if mod == b"gtnut" else rb"1\.0\.0-"
+        require(value == old[b"ModVersion"] and mod == b"gtnut"
+                or re.fullmatch(pattern + rb"(?:dev|rc)\.[1-9]\d*", value), "bad companion version")
+    expected = [{b"ModId": k, b"ModVersion": version[k]} for k in sorted(version)]
+    require(sorted(markers(current), key=lambda row: row[b"ModId"]) == expected, "companion markers changed")
+    require(without_markers(current) == without_markers(origin), "unrelated FML change")
+
+
 def validate_delta(origin, current, version):
+    if isinstance(version, dict):
+        return validate_joint(origin, current, version)
     original = origin[b"ModList"]
     actual = current[b"ModList"]
     require(len(original) == 301 and not any(x[b"ModId"] == b"gtnut" for x in original),

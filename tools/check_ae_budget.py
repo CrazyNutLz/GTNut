@@ -10,7 +10,10 @@ IDLE = Decimal("87.34375")
 SUPPLY = 810
 
 
-def check(log: str, observe=False, endurance=False):
+def check(log: str, observe=False, endurance=False, *, seed_clock=3289):
+    # Supply the stopped seed's Time, never infer it by fitting the output.
+    require(type(seed_clock) is int and seed_clock >= 0, "bad seed reference")
+
     def quantity(lane, tick, start):
         return min(131072 - lane, (tick - start) * 256)
 
@@ -35,7 +38,7 @@ def check(log: str, observe=False, endurance=False):
     end = 26400 if endurance else 6000
     expected = {(world, tick) for world in range(16) for tick in range(1200, end + 1, 400)}
     for world, clock, charges in cells:
-        world, tick = int(world), int(clock) - 3289
+        world, tick = int(world), int(clock) - seed_clock
         require((world, tick) in expected, "unexpected AE checkpoint")
         expected.remove((world, tick))
         readings = list(map(Decimal, charges.split(",")))

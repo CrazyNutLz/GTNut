@@ -15,6 +15,25 @@ class InventoryTest(unittest.TestCase):
         self.key = "mods/" + self.jar.casefold()
         self.after = {**self.plain, self.key: self.expected}
 
+    def test_joint(self):
+        import check_joint as joint
+        old = {**self.plain, **joint.TARGETS, joint.OLD: joint.PRIOR}
+        a, b = "1" * 64, "2" * 64
+        new = {**self.plain, **joint.TARGETS, joint.GT11: a, joint.AE10: b}
+        joint.compare(old, new, a, b)
+        with self.assertRaises(ValueError):
+            joint.compare(old, new)  # unsealed script
+        for k in (*new, joint.OLD, "mods/other.jar"):
+            with self.assertRaises(ValueError):
+                joint.compare(old, {**new, k: "6" * 64}, a, b)
+        for k in ("mods/gtnut-old.jar", "mods/aenut2.jar", "mods/appliedenergistics2-2.jar",
+                  "mods/sub/fastutil-2.jar", "mods/other-unimixins-all-0.4.jar", "mods/gregtech-9.jar"):
+            with self.assertRaises(ValueError):
+                joint.compare({**old, k: "7" * 64}, {**new, k: "7" * 64}, a, b)
+        for h in (*joint.TARGETS.values(), a, b, joint.PRIOR):
+            with self.assertRaises(ValueError):
+                joint.compare({**old, "mods/copy.jar": h}, {**new, "mods/copy.jar": h}, a, b)
+
     def test_delta(self):
         compare(self.plain, self.after, self.jar, self.expected)
         for key in (self.key, *self.plain, "mods/other.jar", "mods/gtnut-canary.jar"):
