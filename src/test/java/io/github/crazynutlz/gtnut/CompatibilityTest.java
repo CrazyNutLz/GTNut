@@ -24,6 +24,16 @@ public final class CompatibilityTest {
         assert Compatibility.extensions(empty, gt, uni + "0", p).isEmpty();
         Path guards = Files.createTempDirectory("tesla-switch");
         assert !Compatibility.supportsFrequency(gt, uni, Compatibility.WR, p);
+        Properties rings = new Properties();
+        rings.setProperty("gtnut.emptyHistory", "true");
+        assert Compatibility.extensions(empty, gt, uni, rings).contains("EmptyHistoryMixin");
+        assert Compatibility.extensions(empty, gt + "0", uni, rings).isEmpty();
+        assert Compatibility.extensions(empty, gt, uni + "0", rings).isEmpty();
+        Path noHistory = Files.createFile(guards.resolve("gtnut-disable-empty-history.flag"));
+        assert Compatibility.extensions(empty, gt, uni, Compatibility.switches(guards.toFile(), rings)).equals(extensions);
+        Files.delete(noHistory);
+        rings.setProperty("gtnut.enabled", "false");
+        assert Compatibility.extensions(empty, gt, uni, rings).isEmpty();
         Properties wr = new Properties();
         wr.setProperty("gtnut.frequency", "true");
         assert Compatibility.supportsFrequency(gt, uni, Compatibility.WR, wr);

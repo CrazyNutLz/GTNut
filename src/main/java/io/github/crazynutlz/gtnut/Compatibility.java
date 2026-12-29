@@ -61,6 +61,7 @@ public final class Compatibility {
         disableIfPresent(config, effective, "slots", "gtnut-disable-slots.flag");
         disableIfPresent(config, effective, "demand", "gtnut-disable-demand.flag");
         disableIfPresent(config, effective, "recipes", "gtnut-disable-recipes.flag");
+        disableIfPresent(config, effective, "emptyHistory", "gtnut-disable-empty-history.flag");
         disableIfPresent(config, effective, "streams", "gtnut-disable-streams.flag");
         disableIfPresent(config, effective, "order", "gtnut-disable-order.flag");
         disableIfPresent(config, effective, "tesla", "gtnut-disable-tesla.flag");
@@ -95,6 +96,7 @@ public final class Compatibility {
         List<String> result = new ArrayList<>(base);
         if (enabled(settings, "tesla")) result.add("TeslaRegistrationMixin");
         if (enabled(settings, "compact")) result.add("CompactMixin");
+        if ("true".equals(settings.getProperty("gtnut.emptyHistory"))) result.add("EmptyHistoryMixin");
         if (enabled(settings, "recipes") && enabled(settings, "streams")) result.add("RecipeStreamMixin");
         return result;
     }

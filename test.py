@@ -96,6 +96,8 @@ def prepare(args, tmp, jar, overlay, layout, mode="both", trace=False):
         spec["mixins"] = [s if s == "RecipeBackendMixin" else "Trace" + s for s in spec["mixins"]]
     if mode in ("recipes", "full"):
         spec["mixins"].append("RecipeStreamMixin")
+    if mode in ("power", "both", "full"):
+        spec["mixins"].append("EmptyHistoryMixin")
     (tmp / "mixins.gtnut.test.json").write_text(json.dumps(spec), "utf8")
     # Stand in for the two early FML integrations absent from this no-world fixture.
     # Only the actual GTNut mixins run in this JVM. Full FML discovery is a separate test.
@@ -111,6 +113,7 @@ if __name__ == "__main__":
     p.add_argument("--layer", choices=["base", "17", "both"], default="both")
     p.add_argument("--layout", choices=["plain", "sorted", "both"], default="both")
     p.add_argument("--mode", choices=["power", "slots", "both", "off", "recipes", "order", "full"], default="full")
+    p.add_argument("--history-bench", action="store_true", help="optional GT EU ring method timings")
     p.add_argument("--bench", type=int, default=0)
     p.add_argument("--path", choices=["history", "detail", "both"], default="both")
     p.add_argument("--reference", type=Path, help="Verify original hot bytecode against the pinned RC.2 JAR")
@@ -137,10 +140,12 @@ if __name__ == "__main__":
                     if args.mode == "recipes":
                         continue
                     compile_java(tmp, [fixture(tmp, name, trace) for name in
-                                       ["Grid", "LiveWires", "Differential", "MachineChecks", "Trial", "../CompatibilityTest"]], cp, release=17)
+                                       ["Grid", "LiveWires", "Differential", "MachineChecks", "HistoryChecks", "Trial", "../CompatibilityTest"]], cp, release=17)
                     run(tmp, cp, "CompatibilityTest", dependencies(args)["gt"])
                     run(tmp, cp, "Differential")
-                    run(tmp, cp, "MachineChecks", str(args.mode in ("power", "both", "full")).lower())
+                    power = str(args.mode in ("power", "both", "full")).lower()
+                    run(tmp, cp, "MachineChecks", power)
+                    run(tmp, cp, "HistoryChecks", power, *(["bench"] if args.history_bench else []))
                     if args.mode == "full" and overlay == "17" and layout == "sorted":
                         compile_java(tmp, [JAVA / "../StatisticsTest.java"], cp, release=17)
                         if trace:
