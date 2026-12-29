@@ -94,6 +94,8 @@ def prepare(args, tmp, jar, overlay, layout, mode="both", trace=False):
         spec["mixins"] += ["IngredientMixin", "LookupBranchMixin", "LookupFrameMixin", "LookupIteratorMixin"]
     if trace:
         spec["mixins"] = [s if s == "RecipeBackendMixin" else "Trace" + s for s in spec["mixins"]]
+    if mode in ("recipes", "full"):
+        spec["mixins"].append("RecipeStreamMixin")
     (tmp / "mixins.gtnut.test.json").write_text(json.dumps(spec), "utf8")
     # Stand in for the two early FML integrations absent from this no-world fixture.
     # Only the actual GTNut mixins run in this JVM. Full FML discovery is a separate test.

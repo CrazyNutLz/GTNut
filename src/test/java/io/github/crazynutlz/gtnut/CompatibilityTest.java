@@ -18,16 +18,23 @@ public final class CompatibilityTest {
                 "CableMixin", "DemandMixin", "MachineSlotsMixin", "RecipeBackendMixin", "RecipeQueryMixin",
                 "IngredientMixin", "LookupBranchMixin", "LookupFrameMixin", "LookupIteratorMixin"));
         var empty = Collections.<String>emptyList();
-        var extensions = Arrays.asList("TeslaRegistrationMixin", "CompactMixin");
+        var extensions = Arrays.asList("TeslaRegistrationMixin", "CompactMixin", "RecipeStreamMixin");
         assert Compatibility.extensions(empty, gt, uni, p).equals(extensions);
         assert Compatibility.extensions(empty, gt + "0", uni, p).isEmpty();
         assert Compatibility.extensions(empty, gt, uni + "0", p).isEmpty();
         Path guards = Files.createTempDirectory("tesla-switch");
+        for (String name : Arrays.asList("recipes", "streams")) {
+            Path file = Files.createFile(guards.resolve("gtnut-disable-" + name + ".flag"));
+            var off = Compatibility.switches(guards.toFile(), p);
+            assert Compatibility.extensions(empty, gt, uni, off).equals(extensions.subList(0, 2));
+            assert Compatibility.select(true, gt, uni, off).contains("RecipeQueryMixin") == name.equals("streams");
+            Files.delete(file);
+        }
         Files.createFile(guards.resolve("gtnut-disable-tesla.flag"));
         var settings = Compatibility.switches(guards.toFile(), p);
-        assert Compatibility.extensions(empty, gt, uni, settings).equals(Collections.singletonList("CompactMixin"));
+        assert Compatibility.extensions(empty, gt, uni, settings).equals(extensions.subList(1, 3));
         Files.createFile(guards.resolve("gtnut-disable-compact.flag"));
-        assert Compatibility.extensions(empty, gt, uni, Compatibility.switches(guards.toFile(), p)).isEmpty();
+        assert Compatibility.extensions(empty, gt, uni, Compatibility.switches(guards.toFile(), p)).equals(extensions.subList(2, 3));
         Files.delete(guards.resolve("gtnut-disable-compact.flag"));
         assert Compatibility.select(true, gt, uni, settings).size() == 9;
         Files.delete(guards.resolve("gtnut-disable-tesla.flag"));

@@ -128,8 +128,23 @@ final class RecipeProjection implements Opcodes {
                     m.name = "originalLookup";
                     m.accept(out);
                 }
-                if (path.equals(QUERY) && m.name.equals("find")) {
-                    m.name = "originalFind";
+                if (backend && m.name.equals("matchRecipeStream")) {
+                    m.name = "originalMatch";
+                    m.accept(out);
+                }
+                if (path.equals(QUERY) && (m.name.equals("find") || m.name.equals("findAll"))) {
+                    boolean first = m.name.equals("find");
+                    m.name = first ? "originalFind" : "originalFindAll";
+                    int edits = 0;
+                    for (var insn : m.instructions) {
+                        if (insn instanceof MethodInsnNode call
+                                && call.owner.equals(first ? QUERY : BACKEND)
+                                && call.name.equals(first ? "findAll" : "matchRecipeStream")) {
+                            call.name = first ? "originalFindAll" : "originalMatch";
+                            ++edits;
+                        }
+                    }
+                    if (edits != 1) throw new AssertionError("incomplete recipe control");
                     m.accept(out);
                 }
             }

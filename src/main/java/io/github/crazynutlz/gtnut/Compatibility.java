@@ -59,6 +59,7 @@ public final class Compatibility {
         disableIfPresent(config, effective, "slots", "gtnut-disable-slots.flag");
         disableIfPresent(config, effective, "demand", "gtnut-disable-demand.flag");
         disableIfPresent(config, effective, "recipes", "gtnut-disable-recipes.flag");
+        disableIfPresent(config, effective, "streams", "gtnut-disable-streams.flag");
         disableIfPresent(config, effective, "order", "gtnut-disable-order.flag");
         disableIfPresent(config, effective, "tesla", "gtnut-disable-tesla.flag");
         disableIfPresent(config, effective, "array", "gtnut-disable-array.flag");
@@ -83,13 +84,14 @@ public final class Compatibility {
         return "true".equals(settings.getProperty("gtnut." + key, "true"));
     }
 
-    // The 1.1 and 1.2 extensions are independent of the five original measurement bits.
+    // These extensions are independent of the five original measurement bits.
     static List<String> extensions(List<String> base, String gt, String uni, Properties settings) {
         if (!GT.equals(gt) || !UNI.equals(uni) || !enabled(settings, "enabled")
                 || !"21".equals(System.getProperty("java.specification.version"))) return base;
         List<String> result = new ArrayList<>(base);
         if (enabled(settings, "tesla")) result.add("TeslaRegistrationMixin");
         if (enabled(settings, "compact")) result.add("CompactMixin");
+        if (enabled(settings, "recipes") && enabled(settings, "streams")) result.add("RecipeStreamMixin");
         return result;
     }
 

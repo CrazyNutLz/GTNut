@@ -94,6 +94,56 @@ public final class RecipeChecks {
             throw new AssertionError("lost identity");
         }
 
+        String all(boolean patched, int mode) {
+            GTRecipe.trace = new StringBuilder();
+            try {
+                for (int n = 0; n < 3; n++) {
+                    try (var stream = (patched ? query.findAll() : query.originalFindAll())
+                            .onClose(() -> GTRecipe.note("X"))) {
+                        // Changes after stream construction must still be seen.
+                        recipes[0].mCanBeBuffered = n != 1;
+                        if (n == 2) backend.cacheMap[index] = recipes[2];
+                        GTRecipe.note("S");
+                        switch (mode) {
+                            case 0 -> GTRecipe.note("=" + which(stream.findFirst().orElse(null)));
+                            case 1 -> {
+                                var it = stream.iterator();
+                                while (it.hasNext()) {
+                                    GTRecipe.note("=" + which(it.next()));
+                                    backend.cacheMap[index] = recipes[5];
+                                    recipes[1].mEnabled = false;
+                                }
+                            }
+                            case 2 -> stream.forEachOrdered(r -> {
+                                GTRecipe.note("=" + which(r));
+                                recipes[3].mEnabled = false;
+                            });
+                            case 3 -> stream.limit(2).forEach(r -> GTRecipe.note("=" + which(r)));
+                            case 4 -> {
+                                var sp = stream.spliterator();
+                                GTRecipe.note("A" + sp.characteristics() + "," + sp.estimateSize());
+                                sp.tryAdvance(r -> GTRecipe.note("=" + which(r)));
+                                GTRecipe.note("D" + sp.estimateSize());
+                                sp.forEachRemaining(r -> GTRecipe.note("=" + which(r)));
+                            }
+                            case 5 -> GTRecipe.note("count" + stream.distinct().count());
+                            case 6 -> {
+                                var it = stream.iterator();
+                                if (it.hasNext()) GTRecipe.note("=" + which(it.next()));
+                            }
+                            case 7 -> { /* no terminal operation */ }
+                        }
+                    } catch (Stop expected) { GTRecipe.note("!"); }
+                    for (int i = 0; i < backend.cacheMap.length; ++i)
+                        if (backend.cacheMap[i] != null) GTRecipe.note("C" + i + "/" + which(backend.cacheMap[i]));
+                    query.items(stack, stack).fluids(liquid, liquid, liquid).voltage(80);
+                }
+                return GTRecipe.trace.toString();
+            } finally {
+                GTRecipe.trace = null;
+            }
+        }
+
         String run(boolean patched) {
             GTRecipe.trace = new StringBuilder();
             for (int i = 0; i < 3; ++i) {
@@ -115,17 +165,45 @@ public final class RecipeChecks {
 
     private static volatile int total;
 
+    // Callers may ask the returned stream for a split or make it parallel.
+    // No GT callbacks are dispatched in parallel by the patch itself.
+    static void traversal() {
+        RecipeMapBackend b = new RecipeMapBackend();
+        b.recipesByCategory.put(null, Collections.emptyList());
+        for (int i = 0; i < 64; ++i) {
+            var options = new GTRecipe[i];
+            Arrays.setAll(options, slot -> new GTRecipe(slot % 19));
+            b.results = options;
+            b.cacheMap[0] = i % 3 == 1 ? new GTRecipe(5) : null;
+            var q = new FindRecipeQuery(new RecipeMap<>(b)).items(new ItemStack()).fluids(new FluidStack())
+                    .cachedRecipe((i & 1) == 1 ? null : new GTRecipe(1)).voltage(32).caching(false);
+            if (!Arrays.equals(q.originalFindAll().parallel().toArray(), q.findAll().parallel().toArray()))
+                throw new AssertionError("parallel " + i);
+            var control = q.originalFindAll().spliterator();
+            var trial = q.findAll().spliterator();
+            var left = control.trySplit();
+            var right = trial.trySplit();
+            if ((left == null) != (right == null) || control.characteristics() != trial.characteristics()
+                    || control.estimateSize() != trial.estimateSize())
+                throw new AssertionError("split" + i);
+            if (left != null && (left.estimateSize() != right.estimateSize()
+                    || left.characteristics() != right.characteristics())) throw new AssertionError("prefix" + i);
+            var old = q.originalFindAll().toArray();
+            if (!q.checkCollision() && old.length != 0) throw new AssertionError("collision " + i);
+        }
+    }
+
     static void measure(String kind, int round) {
         var mx = (com.sun.management.ThreadMXBean) java.lang.management.ManagementFactory.getThreadMXBean();
         FindRecipeQuery[] lookups = new FindRecipeQuery[128];
         for (int i = 0; i < lookups.length; i++) {
-            int variant = kind.equals("mix") ? i % 5 : 0;
+            int variant = kind.endsWith("mix") || kind.equals("all-complete") ? i % 5 : 0;
             var b = kind.equals("furnace") || variant == 4 ? new FurnaceBackend() : new RecipeMapBackend();
             b.recipesByCategory.put(null, Collections.emptyList());
             var memo = new GTRecipe(i);
             var next = new GTRecipe(i + 1);
-            if (kind.equals("miss") || kind.equals("map") || variant == 2) memo.accepted = 0;
-            if (kind.equals("map") || variant == 2) b.cacheMap[0] = next;
+            if (kind.endsWith("miss") || kind.endsWith("map") || variant == 2) memo.accepted = 0;
+            if (kind.endsWith("map") || variant == 2) b.cacheMap[0] = next;
             b.results = new GTRecipe[]{memo, next};
             var q = new FindRecipeQuery(new RecipeMap<>(b)).items(new ItemStack()).fluids(new FluidStack())
                     .cachedRecipe(variant == 3 ? null : memo).voltage(32);
@@ -141,10 +219,19 @@ public final class RecipeChecks {
                 int n = 0;
                 long a = mx.getThreadAllocatedBytes(id);
                 long start = System.nanoTime();
+                boolean all = kind.startsWith("all-");
                 for (int i = 0; i < steps; ++i) {
                     var q = lookups[i & 127];
-                    var hit = chosen == 0 ? q.originalFind() : q.find();
-                    n += hit.key;
+                    if (all) {
+                        var it = (chosen == 0 ? q.originalFindAll() : q.findAll()).iterator();
+                        while (it.hasNext()) {
+                            n += it.next().key;
+                            if (!kind.equals("all-complete")) break;
+                        }
+                    } else {
+                        var hit = chosen == 0 ? q.originalFind() : q.find();
+                        n += hit.key;
+                    }
                 }
                 long span = System.nanoTime() - start;
                 long b = mx.getThreadAllocatedBytes(id);
@@ -170,9 +257,15 @@ public final class RecipeChecks {
         for (int test = 0; test < 20000; ++test) {
             String a = new Scene(test, false).run(false), b = new Scene(test, true).run(true);
             if (!a.equals(b)) throw new AssertionError("recipe " + test + "\n" + a + "\n" + b);
+            String old = new Scene(test, false).all(false, test % 8);
+            String trial = new Scene(test, true).all(true, test % 8);
+            if (!old.equals(trial)) throw new AssertionError("stream " + test + "\n" + old + "\n" + trial);
         }
+        System.out.println("PASS 60000 paired recipe streams, late mutations, traversal, closure and cache writes");
+        traversal();
         for (int round = 0; round < Integer.parseInt(args[1]); ++round) {
-            for (String which : new String[]{"mix", "hit", "map", "miss", "furnace"}) measure(which, round);
+            for (String which : new String[]{"mix", "hit", "map", "miss", "furnace",
+                    "all-mix", "all-complete", "all-map", "all-miss"}) measure(which, round);
         }
         System.out.println("PASS 60000 paired recipe lookups, distinct order, overwrite, nulls, nested filters and cache writes");
     }
