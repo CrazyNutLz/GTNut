@@ -11,7 +11,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "build"
 PKG = "io/github/crazynutlz/gtnut"
-VERSION, = re.findall(r'public static final String VERSION = "(1\.1\.0-(?:dev|rc)\.[1-9]\d*)";',
+VERSION, = re.findall(r'public static final String VERSION = "(1\.2\.0-(?:dev|rc)\.[1-9]\d*)";',
                       (ROOT / "src/main/java" / PKG / "GTNutMod.java").read_text("utf-8"))
 DEPS = {
     "gt": ("mods/gregtech-5.09.54.265.jar", "b969e11625a0298416a75b6e39703da795233edb71cb66f25fb9bbf654d75528"),

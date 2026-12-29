@@ -28,6 +28,16 @@ public final class CompatibilityTest {
         assert Compatibility.extensions(empty, gt, uni, settings).isEmpty();
         assert Compatibility.select(true, gt, uni, settings).size() == 9;
         Files.delete(guards.resolve("gtnut-disable-tesla.flag"));
+        assert Compatibility.supportsArray(gt, uni, Compatibility.TST, p);
+        assert !Compatibility.supportsArray(gt, uni, "", p);
+        assert !Compatibility.supportsArray(gt, uni, Compatibility.TST + "0", p);
+        assert !Compatibility.supportsArray(gt + "0", uni, Compatibility.TST, p);
+        assert !Compatibility.supportsArray(gt, uni + "0", Compatibility.TST, p);
+        Files.createFile(guards.resolve("gtnut-disable-array.flag"));
+        var noArray = Compatibility.switches(guards.toFile(), p);
+        assert !Compatibility.supportsArray(gt, uni, Compatibility.TST, noArray);
+        assert Compatibility.extensions(empty, gt, uni, noArray).equals(onlyTesla);
+        Files.delete(guards.resolve("gtnut-disable-array.flag"));
         Files.delete(guards);
         String java = System.getProperty("java.specification.version");
         try {

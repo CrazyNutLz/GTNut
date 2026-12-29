@@ -7,6 +7,7 @@ import cpw.mods.fml.common.ModContainer;
 import cpw.mods.fml.relauncher.FMLLaunchHandler;
 import cpw.mods.fml.relauncher.Side;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
@@ -31,12 +32,28 @@ public final class GTNut implements ILateMixinLoader {
             List<String> mixins = Compatibility.select(true, gt, uni, settings);
             mixins = Statistics.configure(mixins, settings);
             mixins = Compatibility.extensions(mixins, gt, uni, settings);
+            String tst = arraySource(mods, settings);
+            if (Compatibility.supportsArray(gt, uni, tst, settings)) {
+                mixins = new ArrayList<>(mixins);
+                mixins.add("EmptyArraySlotMixin");
+            }
             System.out.println("[GTNut] " + GTNutMod.VERSION + " GT=" + mod.getVersion()
                     + " knownGT=" + Compatibility.GT.equals(gt) + " knownLoader=" + Compatibility.UNI.equals(uni)
-                    + " selected=" + mixins);
+                    + " knownTST=" + Compatibility.TST.equals(tst) + " selected=" + mixins);
             return mixins;
         } catch (Exception | LinkageError e) {
             return off("discovery failed " + e.getClass().getSimpleName());
+        }
+    }
+
+    // A missing, disabled or changed TST must not disable unrelated GT fixes.
+    private static String arraySource(Set<String> mods, Properties settings) {
+        if (!mods.contains("TwistSpaceTechnology") || !Compatibility.enabled(settings, "array")) return "";
+        try {
+            ModContainer mod = Loader.instance().getIndexedModList().get("TwistSpaceTechnology");
+            return mod == null ? "" : Compatibility.digest(mod.getSource());
+        } catch (Exception | LinkageError e) {
+            return "";
         }
     }
 

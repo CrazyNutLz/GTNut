@@ -21,6 +21,8 @@ public final class Compatibility {
     static final String GT = "b969e11625a0298416a75b6e39703da795233edb71cb66f25fb9bbf654d75528";
     static final String UNI = "ad0ea4f92daf7bf7ec5c10e16258425e47929126954aea5d80df69ce26cd7318";
 
+    static final String TST = "fe77b83ad87cac816e820908ed9a0b580f70f387a4103ea1cdce0535136aa530";
+
     private Compatibility() {}
 
     static String digest(File file) throws IOException, NoSuchAlgorithmException {
@@ -59,6 +61,7 @@ public final class Compatibility {
         disableIfPresent(config, effective, "recipes", "gtnut-disable-recipes.flag");
         disableIfPresent(config, effective, "order", "gtnut-disable-order.flag");
         disableIfPresent(config, effective, "tesla", "gtnut-disable-tesla.flag");
+        disableIfPresent(config, effective, "array", "gtnut-disable-array.flag");
         disableIfPresent(config, effective, "stats", "gtnut-disable-stats.flag");
         if (Files.isRegularFile(config.resolve("gtnut-detail.flag"), LinkOption.NOFOLLOW_LINKS)) {
             effective.setProperty("gtnut.detail", "true");
@@ -86,6 +89,12 @@ public final class Compatibility {
         List<String> result = new ArrayList<>(base);
         if (enabled(settings, "tesla")) result.add("TeslaRegistrationMixin");
         return result;
+    }
+
+    static boolean supportsArray(String gt, String uni, String tst, Properties settings) {
+        return GT.equals(gt) && UNI.equals(uni) && TST.equals(tst)
+                && "21".equals(System.getProperty("java.specification.version"))
+                && enabled(settings, "enabled") && enabled(settings, "array");
     }
 
     static List<String> select(boolean server, String gt, String uni, Properties settings) {
