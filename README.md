@@ -1,5 +1,7 @@
 # GTNut
 
+[AENut](https://github.com/CrazyNutLz/AENut) 是配套的独立服务端 AE2 优化项目，按版本分别验证。
+
 **配套核心**　[Crucible Nut](https://github.com/CrazyNutLz/Crucible) · [1.5.0 RC.1 核心说明](https://github.com/CrazyNutLz/Crucible/tree/nut/rc-1.5.0-1/nut/rc15) · [GTNut 开发分支](https://github.com/CrazyNutLz/GTNut/tree/dev/1.0)
 
 Crucible Nut 负责服务端的世界调度和存档。GTNut 是可单独移除的服务端补丁，优化 GregTech 的供电需求判断、输电路径、机器库存访问和配方查询。二者在同一套 GTNH 隔离环境中验证。核心可以独立使用，GTNut 的兼容范围以本仓库的测试记录为准。
