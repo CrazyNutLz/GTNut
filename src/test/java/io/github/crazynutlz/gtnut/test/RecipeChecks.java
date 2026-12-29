@@ -253,6 +253,15 @@ public final class RecipeChecks {
     public static void main(String[] args) {
         boolean active = Boolean.parseBoolean(args[0]);
         assert (new RecipeMapBackend() instanceof RecipeStep) == active;
+        // The installed integration probe counts hooks by prefix.
+        String[] hooks = {"first", "order", "sources"};
+        for (String hook : hooks) {
+            long n = Arrays.stream(RecipeMapBackend.class.getDeclaredMethods())
+                    .map(java.lang.reflect.Method::getName)
+                    .filter(s -> s.contains("gtnut$" + hook) && !s.contains("lambda$")).count();
+            if (n > 1 || !hook.equals("order") && n != (active ? 1 : 0))
+                throw new AssertionError("unexpected hook prefix " + hook + " count " + n);
+        }
         assert ((Object) new FindRecipeQuery(new RecipeMap<>(new RecipeMapBackend())) instanceof RecipeStep.Request) == active;
         for (int test = 0; test < 20000; ++test) {
             String a = new Scene(test, false).run(false), b = new Scene(test, true).run(true);

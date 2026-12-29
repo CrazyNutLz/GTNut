@@ -30,7 +30,7 @@ public abstract class RecipeStreamMixin {
     // No local capture. Unification, custom backends and collision checks use GT.
     @Inject(method = "matchRecipeStream", at = @At(value = "CONSTANT", args = "intValue=3"),
             require = 1, allow = 1, cancellable = true, remap = false)
-    private void gtnut$ordered(ItemStack[] items, FluidStack[] fluids, ItemStack special, GTRecipe cached,
+    private void gtnut$sources(ItemStack[] items, FluidStack[] fluids, ItemStack special, GTRecipe cached,
                                boolean unify, boolean ignoreSize, boolean collision,
                                CallbackInfoReturnable<Stream<GTRecipe>> result) {
         if (unify || collision || ((Object) this).getClass() != RecipeMapBackend.class) return;

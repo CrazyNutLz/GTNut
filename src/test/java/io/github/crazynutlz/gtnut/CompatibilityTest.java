@@ -31,9 +31,9 @@ public final class CompatibilityTest {
         assert !Compatibility.supportsFrequency(gt, uni, Compatibility.WR + "0", wr);
         assert !Compatibility.supportsFrequency(gt + "0", uni, Compatibility.WR, wr);
         assert !Compatibility.supportsFrequency(gt, uni + "0", Compatibility.WR, wr);
-        Path flag = Files.createFile(guards.resolve("gtnut-disable-frequency.flag"));
+        Path wrFlag = Files.createFile(guards.resolve("gtnut-disable-frequency.flag"));
         assert !Compatibility.supportsFrequency(gt, uni, Compatibility.WR, Compatibility.switches(guards.toFile(), wr));
-        Files.delete(flag);
+        Files.delete(wrFlag);
         wr.setProperty("gtnut.enabled", "false");
         assert !Compatibility.supportsFrequency(gt, uni, Compatibility.WR, wr);
         for (String name : Arrays.asList("recipes", "streams")) {
