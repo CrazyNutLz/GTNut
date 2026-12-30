@@ -47,9 +47,12 @@ public final class GTNut implements ILateMixinLoader {
                 mixins = new ArrayList<>(mixins);
                 mixins.add("OcSweepMixin");
             }
-            System.out.println("[GTNut] " + GTNutMod.VERSION + " GT=" + mod.getVersion()
+            String version = mod.getVersion();
+            System.out.println("[GTNut] " + GTNutMod.VERSION + " GT=" + version
                     + " knownGT=" + Compatibility.GT.equals(gt) + " knownLoader=" + Compatibility.UNI.equals(uni)
                     + " knownTST=" + Compatibility.TST.equals(tst) + " selected=" + mixins);
+            NutDiagnostics.selected(mixins, version, Compatibility.GT.equals(gt),
+                    Compatibility.UNI.equals(uni), tst, Statistics.enabled);
             return mixins;
         } catch (Exception | LinkageError e) {
             return off("discovery failed " + e.getClass().getSimpleName());
@@ -71,6 +74,7 @@ public final class GTNut implements ILateMixinLoader {
         Statistics.enabled = 0;
         Statistics.detail = Statistics.compare = false;
         System.out.println("[GTNut] inactive: " + why);
+        NutDiagnostics.inactive(why);
         return Collections.emptyList();
     }
 }

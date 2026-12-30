@@ -15,7 +15,7 @@ import java.nio.file.Paths;
 @Mod(modid = "gtnut", name = "GTNut", version = GTNutMod.VERSION,
         acceptedMinecraftVersions = "[1.7.10]", acceptableRemoteVersions = "*")
 public final class GTNutMod {
-    public static final String VERSION = "1.3.0-rc.1";
+    public static final String VERSION = "1.3.0-dev.101";
     private Statistics stats;
 
     @Mod.EventHandler public void started(FMLServerStartedEvent event) {
@@ -28,6 +28,7 @@ public final class GTNutMod {
         } catch (IOException | RuntimeException | LinkageError e) {
             System.err.println("[GTNutStats] missing session marker: " + e.getClass().getSimpleName());
         }
+        NutDiagnostics.mode("history");
         System.out.println("[GTNutStats] mode=" + mode + " mask=" + Statistics.enabled
                 + " jvmHistory=logs/CrucibleNut runs=logs/GTNut");
         if (!Statistics.detail) return;
@@ -35,6 +36,7 @@ public final class GTNutMod {
             stats = new Statistics(Statistics.enabled, Statistics.compare,
                     new StatsLog(directory, 4 * 1024 * 1024, session), System.nanoTime());
             FMLCommonHandler.instance().bus().register(this);
+            NutDiagnostics.mode(mode);
             System.out.println("[GTNutStats] mask=" + Statistics.enabled + " passive=1/64 paired="
                     + Statistics.compare + " window=1200 dir=logs/GTNut");
         } catch (RuntimeException | LinkageError e) {
@@ -53,6 +55,7 @@ public final class GTNutMod {
     }
 
     private void disable(Throwable error) {
+        NutDiagnostics.mode("off");
         Meter.active = null;
         System.err.println("[GTNutStats] disabled: " + error.getClass().getSimpleName());
         close();
@@ -68,6 +71,7 @@ public final class GTNutMod {
     }
 
     @Mod.EventHandler public void stopping(FMLServerStoppingEvent event) {
+        NutDiagnostics.mode("off");
         if (!Statistics.detail) return;
         close();
         try { FMLCommonHandler.instance().bus().unregister(this); }
