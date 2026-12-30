@@ -1,5 +1,7 @@
 # GTNut
 
+[只读摘要与隔离验证](NSM.md) · 本分支为 1.3.0-dev.101，沿用以下 1.3 RC.1 基线。
+
 独立、可停用的 GregTech 服务端补丁，与 [Crucible Nut 1.8 RC.2](https://github.com/CrazyNutLz/Crucible/tree/nut/rc-1.8.0-2/nut/rc18) 和 [AENut 1.2 RC.2](https://github.com/CrazyNutLz/AENut/tree/rc/1.2.0-2) 配套。客户端无须安装。这里只提供源码与验证方法。
 
 ## 1.3.0-rc.1
