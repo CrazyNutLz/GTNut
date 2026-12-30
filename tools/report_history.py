@@ -18,6 +18,10 @@ STALL = ("epochMs runMs id tick kind elapsedNs phase phaseNs networkPhase networ
          "errors state lock dropped writeFailures sampleFailures").split() + [s + "Ns" for s in PHASES] + ["frames"]
 # These cover asynchronous CSV writes, *not* arbitrary clock shifts.
 SKEW_MS = 2000
+# Some VMs consistently count uptime from an earlier origin than the
+# published JVM start. Never widen the observer or clock-change tolerance.
+EARLY_BOOT_MS = 6000
+BOOT_SPREAD_MS = 250
 MIB = 1 << 20
 
 
@@ -57,7 +61,7 @@ def runs(root):
     for r in rows(root / "GTNut", names, RUN, 64 * 1024):
         for key in ("jvmStartMs", "sessionMs", "mask", "tickReport", "hotSampleSeconds"):
             r[key] = int(r[key])
-        if not (re.fullmatch(r"1\.[012]\.0-(?:rc|dev)\.[1-9]\d*", r["version"])
+        if not (re.fullmatch(r"1\.[0123]\.0-(?:rc|dev)\.[1-9]\d*", r["version"])
                 and r["mode"] in ("history", "detail", "compare") and 0 < r["mask"] <= 31
                 and r["tickHistory"] in ("true", "false") and r["stallWatch"] in ("true", "false")
                 and 0 < r["jvmStartMs"] <= r["sessionMs"]):
@@ -131,6 +135,45 @@ def category(frames):
     return "其他"
 
 
+def stable_offsets(records, marks):
+    """Conservative fallback for a stable, one-sided uptime offset.
+
+    Only an isolated marker with a coherent run of complete windows can
+    qualify. Never choose between two markers or infer a missing version.
+    Use all retained windows, even when the report will display a subset.
+    """
+    eligible = {}
+    for m in marks:
+        boot = m["jvmStartMs"]
+        session = m["sessionMs"]
+        if m["tickHistory"] != "true":
+            continue
+        if any(other is not m and abs(other["jvmStartMs"] - boot) <= EARLY_BOOT_MS + SKEW_MS
+               for other in marks):
+            continue
+        rows = [(boot - (r["epochMs"] - r["uptimeMs"]), r) for r in records
+                if -SKEW_MS <= boot - (r["epochMs"] - r["uptimeMs"]) <= EARLY_BOOT_MS]
+        if len(rows) < 3:
+            continue
+        offsets = [d for d, r in rows]
+        lo, hi = min(offsets), max(offsets)
+        if hi <= SKEW_MS or hi - lo > BOOT_SPREAD_MS:
+            continue
+        seq = sorted((r for d, r in rows), key=lambda r: r["window"])
+        if any(r["ticks"] != m["tickReport"] or r["epochMs"] - r["spanMs"] < session
+               or r["droppedWindows"] for r in seq):
+            continue
+        if any(b["window"] != a["window"] + 1 or b["uptimeMs"] <= a["uptimeMs"]
+               or b["epochMs"] <= a["epochMs"]
+               or abs(b["epochMs"] - a["epochMs"] - b["spanMs"]) > BOOT_SPREAD_MS
+               for a, b in zip(seq, seq[1:])):
+            continue
+        if any(boot < other["jvmStartMs"] <= seq[-1]["epochMs"] for other in marks):
+            continue
+        eligible[session] = (lo, hi)
+    return eligible
+
+
 def collect(root, skip=0, through=None):
     """Never assign a window to a GTNut version by file order, nearest wall time or latest start."""
     if any(p.is_symlink() or p.resolve() != p.absolute() for p in (root / "GTNut", root / "CrucibleNut")):
@@ -144,9 +187,12 @@ def collect(root, skip=0, through=None):
     records = [ticks(r) for r in rows(core, [f"ticks-{i}.csv" for i in range(8)], TICK, 2 * MIB)]
     if not records:
         raise ValueError("no tick windows")
+    offsets = stable_offsets(records, marks)
     for r in sorted(records, key=lambda row: row["epochMs"]):
         boot = r["epochMs"] - r["uptimeMs"]
-        candidates = [m["sessionMs"] for m in marks if abs(m["jvmStartMs"] - boot) <= SKEW_MS
+        candidates = [m["sessionMs"] for m in marks
+                      if (abs(m["jvmStartMs"] - boot) <= SKEW_MS
+                          or (m["sessionMs"] in offsets and SKEW_MS < m["jvmStartMs"] - boot <= EARLY_BOOT_MS))
                       and m["sessionMs"] <= r["epochMs"] and m["tickReport"] == r["ticks"]
                       and m["tickHistory"] == "true"]
         if len(candidates) == 1:
@@ -172,6 +218,8 @@ def collect(root, skip=0, through=None):
         if not usable:
             continue
         selected[key] = {"mark": marker.get(key), "ticks": usable, "samples": [], "stalls": [], "tail": []}
+        if key in offsets:
+            selected[key]["estimated_offset"] = offsets[key]
         for w in usable:
             by_window[w["window"]].append((key, w))
     if not selected:
@@ -246,6 +294,8 @@ def stall_paths(stacks):
             ("GT 区块附加数据", ("gregtech.api.util.GTChunkAssociatedData#",)),
             ("注册表", ("net.minecraft.util.NutRegistryLayout#", "io.github.crucible.nut.RegistryBatch")),
             ("Multipart 调度保存", ("codechicken.multipart.TickScheduler$WorldTickScheduler#save:",)),
+            ("OC 状态读回", ("li.cil.oc.common.SaveHandler$#load:", "li.cil.oc.common.SaveHandler$#loadNBT:",
+                             "li.cil.oc.common.SaveHandler$$anonfun$load$1#apply:")),
             ("文件访问", ("java.io.FileInputStream#", "java.io.FileOutputStream#", "java.io.WinNTFileSystem#")),
             ("压缩", ("java.util.zip.Deflater#", "java.util.zip.DeflaterOutputStream#")),
             ("等候异步结果", ("java.util.concurrent.CompletableFuture#get:", "java.util.concurrent.FutureTask#get:")),
@@ -324,6 +374,9 @@ def report(result):
         title = (f"{mark['version']} {mark['mode']} mask={mark['mask']} 会话 {key}" if mark
                  else f"仅核心数据，未确认 GTNut 版本，估计 JVM 起点 {-key}")
         print(f"\n{title} 窗口 {w[0]['window']}–{w[-1]['window']}")
+        if "estimated_offset" in group:
+            lo, hi = group["estimated_offset"]
+            print(f"按连续窗口估计关联，运行时起点比 JVM 标记早 {lo}–{hi} ms。请结合启动日志核对版本。")
         s = summarize(group)
         def ms(v):
             return f"{v:.3f}" if v is not None else "无数据"

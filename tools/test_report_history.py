@@ -5,7 +5,7 @@ import io
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from report_history import RUN, TICK, STALL, SAMPLE, collect, report, summarize, category, quiet_tail_ms
+from report_history import RUN, TICK, STALL, SAMPLE, collect, report, summarize, category, quiet_tail_ms, stall_paths
 
 
 def write(path, columns, *rows):
@@ -27,6 +27,73 @@ def reject(root):
         raise AssertionError("should reject invalid history")
     except (ValueError, csv.Error, UnicodeError):
         pass
+
+
+def offset_cases():
+    with TemporaryDirectory() as tmp:
+        root = Path(tmp).resolve()
+        core, mod = root / "CrucibleNut", root / "GTNut"
+        core.mkdir()
+        mod.mkdir()
+        a = 1000000
+        mark = ["1.3.0-rc.1", a, a+48000, "history", 31, 1200, "true", "true", 10]
+        write(mod/"runs-v1.csv", RUN, mark)
+
+        def windows(*offsets):
+            return [tick(a, i, delay=x) for i, x in enumerate(offsets, 1)]
+
+        def anonymous(*records):
+            write(core/"ticks-0.csv", TICK, *records)
+            groups, _, unused = collect(root)
+            assert unused >= 1 and all(g["mark"] is None for g in groups.values())
+
+        for delays in ((2012, 2011, 2014), (4960, 4962, 4959), (6000, 6000, 6000),
+                       (1999, 2001, 2000), (2030, 2280, 2031)):
+            data = windows(*delays)
+            write(core/"ticks-0.csv", TICK, *reversed(data))
+            result = collect(root, skip=1, through=2)
+            groups, missed, unused = result
+            assert len(groups) == 1 and not unused and not missed
+            group = groups[a+48000]
+            assert group["estimated_offset"] == (min(delays), max(delays))
+            assert [r["window"] for r in group["ticks"]] == [2]
+            stream = io.StringIO()
+            with contextlib.redirect_stdout(stream):
+                report(result)
+            assert "估计关联" in stream.getvalue()
+        for values in ((6001, 6001, 6001), (-2100, -2100, -2100), (2100, 2351, 2100), (2050, 2050)):
+            anonymous(*windows(*values))
+        normal = windows(3000, 3001, 3002, 3001)
+        anonymous(normal[0], *normal[2:])
+        for col, value in (("droppedWindows", 1), ("spanMs", 58250)):
+            rows = windows(3000, 3001, 3002)
+            rows[1][TICK.index(col)] = value
+            anonymous(*rows)
+        for pos, value in ((RUN.index("tickReport"), 1000), (RUN.index("tickHistory"), "false"),
+                           (RUN.index("sessionMs"), a + 50001)):
+            bad = mark.copy()
+            bad[pos] = value
+            write(mod/"runs-v1.csv", RUN, bad)
+            anonymous(*normal)
+        for shift in (15, 6000, 140000):
+            second = [mark[0], a+shift, a+48000+shift, *mark[3:]]
+            write(mod/"runs-v1.csv", RUN, mark, second)
+            anonymous(*normal)
+        write(mod/"runs-v1.csv", RUN, mark)
+        write(core/"ticks-0.csv", TICK, *windows(2000, 2000, 2000))
+        assert "estimated_offset" not in collect(root)[0][a+48000]
+        # The larger interval for boot origins must not admit an observer
+        # event 2001 ms after its window, even inside an estimated group.
+        write(core/"ticks-0.csv", TICK, *normal)
+        late = [normal[0][0]+2001, a+50000, 1199, 1199, "worlds", 50000, "RUNNABLE", "-",
+                1234, 3, 1, 1, 0, "secret"]
+        write(core/"samples-0.csv", SAMPLE, late)
+        groups, missed, _ = collect(root)
+        assert missed == {"samples": 1} and not groups[a+48000]["samples"]
+    row = dict(kind="stack", id=123, frames="li.cil.oc.common.SaveHandler$#load:91")
+    assert stall_paths([row, row, dict(row, id=124, frames="li.cil.oc.common.SaveHandler$#loadNBT:70"),
+                        dict(row, id=125, frames="li.cil.oc.common.SaveHandler$#save:1")]) == {"OC 状态读回": 2}
+    print("PASS one-sided boot offset, consistency, ambiguity, observer bounds and OC stack classification")
 
 
 def test():
@@ -61,6 +128,8 @@ def test():
         write(mod/"runs-v1.2.csv", RUN, ["1.2.0-rc.1", *boot[1:]])
         assert collect(root)[0][a+48000]["mark"]["version"] == "1.2.0-rc.1"
         write(mod/"runs-v1.2.csv", RUN, ["1.3.0-rc.1", *boot[1:]])
+        assert collect(root)[0][a+48000]["mark"]["version"] == "1.3.0-rc.1"
+        write(mod/"runs-v1.2.csv", RUN, ["1.4.0-rc.1", *boot[1:]])
         reject(root)
         write(mod/"runs-v1.2.csv", RUN, boot)
         result = collect(root)
@@ -143,4 +212,5 @@ def test():
 
 
 if __name__ == "__main__":
+    offset_cases()
     test()

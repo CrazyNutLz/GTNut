@@ -43,6 +43,8 @@ if __name__ == "__main__":
         path.write_bytes(blob.replace(b"1.0.0-rc.3", b"1.2.0-rc.1"))
         assert any(k[0] == "1.2.0-rc.1" for k in read_files(folder))
         path.write_bytes(blob.replace(b"1.0.0-rc.3", b"1.3.0-rc.1"))
+        assert any(k[0] == "1.3.0-rc.1" for k in read_files(folder))
+        path.write_bytes(blob.replace(b"1.0.0-rc.3", b"1.4.0-rc.1"))
         try:
             read_files(folder)
             raise AssertionError("accepted an unreviewed version")
